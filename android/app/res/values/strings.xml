@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">Paraspara Dīkṣā</string>
     <string name="server_title">Connect to StudyAI</string>
-    <string name="server_hint">The app talks to your StudyAI server. On the Android emulator use 10.0.2.2, on a phone use the computer\'s Wi-Fi address.</string>
+    <string name="server_hint">The app opens the online StudyAI app by default. To use the copy on your computer instead, enter its Wi-Fi address (for example http://192.168.0.114:3000) - the phone must be on the same Wi-Fi.</string>
     <string name="retry">Retry</string>
     <string name="open_browser">Open in browser</string>
     <string name="offline_title">Server not reachable</string>

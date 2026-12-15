@@ -42,6 +42,8 @@ public class MainActivity extends Activity {
 
     private static final String PREFS = "paraspara";
     private static final String KEY_URL = "server_url";
+    private static final String KEY_URL_VERSION = "server_url_version";
+    private static final int URL_VERSION = 2;
     private static final int REQ_FILE = 1001;
 
     private static final int BG = 0xFF0B0E12;
@@ -57,6 +59,7 @@ public class MainActivity extends Activity {
     private EditText urlField;
     private ValueCallback<Uri[]> pendingFiles;
     private String serverUrl;
+    private boolean lastLoadFailed;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -66,6 +69,11 @@ public class MainActivity extends Activity {
         w.setNavigationBarColor(BG);
 
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        // Older builds saved a LAN-only address. Move those installs to the online app once;
+        // anything typed afterwards is kept.
+        if (prefs.getInt(KEY_URL_VERSION, 1) < URL_VERSION) {
+            prefs.edit().remove(KEY_URL).putInt(KEY_URL_VERSION, URL_VERSION).apply();
+        }
         serverUrl = prefs.getString(KEY_URL, defaultServerUrl());
 
         buildUi();
@@ -75,8 +83,9 @@ public class MainActivity extends Activity {
     private String defaultServerUrl() {
         boolean emulator = Build.FINGERPRINT != null
                 && (Build.FINGERPRINT.contains("generic") || Build.FINGERPRINT.contains("emulator") || Build.MODEL.contains("Emulator"));
-        String host = emulator ? "10.0.2.2" : "192.168.0.114";
-        return "http://" + host + ":3000";
+        // The web app is deployed on Vercel, so a real phone works on any network
+        // (Wi-Fi or mobile data) with no setup. The emulator still uses the host loopback.
+        return emulator ? "http://10.0.2.2:3000" : "https://yathish-ai.vercel.app";
     }
 
     private int dp(int v) {
@@ -134,13 +143,20 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 progress.setVisibility(View.GONE);
-                errorPanel.setVisibility(View.GONE);
-                injectFlags();
+                // A failed load still fires onPageFinished with the browser error page.
+                // Keep the retry panel on top in that case instead of hiding it.
+                if (lastLoadFailed) {
+                    showError();
+                } else {
+                    errorPanel.setVisibility(View.GONE);
+                    injectFlags();
+                }
             }
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (request.isForMainFrame()) {
+                    lastLoadFailed = true;
                     showError();
                 }
             }
@@ -258,11 +274,17 @@ public class MainActivity extends Activity {
             public void onClick(View v) {
                 String typed = urlField.getText().toString().trim();
                 if (!typed.startsWith("http://") && !typed.startsWith("https://")) {
-                    typed = "http://" + typed;
+                    boolean local = typed.matches("^(\\d{1,3}\\.){3}\\d{1,3}(:\\d+)?(/.*)?$")
+                            || typed.startsWith("localhost")
+                            || typed.matches("^[^/]+:\\d+(/.*)?$");
+                    typed = (local ? "http://" : "https://") + typed;
                 }
                 final String target = typed;
                 serverUrl = target;
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_URL, target).apply();
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                        .putString(KEY_URL, target)
+                        .putInt(KEY_URL_VERSION, URL_VERSION)
+                        .apply();
                 load(target);
             }
         });
@@ -303,6 +325,7 @@ public class MainActivity extends Activity {
     }
 
     private void load(String url) {
+        lastLoadFailed = false;
         errorPanel.setVisibility(View.GONE);
         progress.setVisibility(View.VISIBLE);
         progress.setProgress(0);

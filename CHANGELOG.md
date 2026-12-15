@@ -4,6 +4,20 @@ All notable changes to the StudyAI web app and the **Paraspara Dīkṣā** APK.
 Newest first. The app version shown in `package.json` and the APK version
 (`scripts/build-apk.ps1`) are kept in step.
 
+## 1.1.1 — 2026-12-15
+
+APK points at the deployed web app.
+
+**Fixed**
+- Real phones now open `https://yathish-ai.vercel.app` by default instead of the
+  laptop's LAN address (which timed out on mobile data). The emulator keeps `10.0.2.2`.
+- Installs that saved the old LAN address are migrated to the new default once;
+  a URL typed later is kept.
+- The "server not reachable" retry panel no longer disappears: a failed load also
+  fires `onPageFinished`, which used to hide it and leave the raw browser error page.
+- Typing a bare host in the retry field now picks `https://` for public hosts and
+  `http://` for IP addresses / host:port.
+
 ## 1.1.0 — 2026-12-15
 
 Owner-level control.
