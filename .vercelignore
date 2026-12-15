@@ -1,0 +1,9 @@
+# Never upload local data or secrets to Vercel.
+.data
+.env
+.env.*
+node_modules
+.next
+*.log
+android/build
+android/dist

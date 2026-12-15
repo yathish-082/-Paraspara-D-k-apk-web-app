@@ -1,5 +1,9 @@
 # Deploying StudyAI
 
+**Live deployment:** <https://yathish-ai.vercel.app> (project `yathish-ai`, team
+`yathish3`, region Mumbai). The GitHub repo is connected to the project, so every
+push to `main` deploys automatically.
+
 Two things are deployed separately:
 
 | Piece | Where | How |
@@ -33,7 +37,8 @@ vercel login
 ```
 
 ...or create a token at <https://vercel.com/account/tokens> and set
-`$env:VERCEL_TOKEN` for the session.
+`$env:VERCEL_TOKEN` for the session. `vercel login` prints a device link you can
+approve in the browser where you are already signed in.
 
 ### Deploy from the terminal
 

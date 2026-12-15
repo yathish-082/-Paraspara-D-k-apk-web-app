@@ -11,6 +11,8 @@ adaptive plan, sit exam-accurate mock tests, and see exactly what to fix next.
   `OPENAI_API_KEY`
 - **Android app**: **Paraspara Dīkṣā** — native shell around the web app, signed
   debug APK at `Paraspara-Diksha-debug.apk`
+- **Live web app**: <https://yathish-ai.vercel.app> · APK install page:
+  <https://yathish-ai.vercel.app/download>
 - **Polyglot extras**: Java scoring microservice, C++ SM-2 core inside the APK,
   Swift iOS companion kit (source)
 
