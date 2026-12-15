@@ -10,6 +10,7 @@ export const metadata = {
 
 const APK = "/Paraspara-Diksha.apk";
 const GITHUB_APK = "https://raw.githubusercontent.com/yathish-082/-Paraspara-D-k-apk-web-app/main/Paraspara-Diksha-debug.apk";
+const GOFILE_APK = "https://gofile.io/d/ka2qv7Eq";
 
 function apkSizeKb(): number | null {
   try {
@@ -66,7 +67,8 @@ export default function DownloadPage() {
           </a>
           <p className="text-[0.6875rem] leading-5 text-ink3">
             If the button does not work, use the{" "}
-            <a href={GITHUB_APK} className="font-semibold text-brand underline">mirror on GitHub</a>.
+            <a href={GOFILE_APK} className="font-semibold text-brand underline">Gofile mirror</a>
+            {" "}or the <a href={GITHUB_APK} className="font-semibold text-brand underline">GitHub mirror</a>.
           </p>
         </section>
 

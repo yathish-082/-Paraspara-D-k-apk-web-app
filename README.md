@@ -132,10 +132,12 @@ reduced motion, low-data mode), icons/charts hand-built in SVG.
 **Built artefact:** `Paraspara-Diksha-debug.apk` (≈250 KB, signed, v2/v3).
 
 **Install on a phone:** open `/download` in the running web app (or the deployed
-URL) and tap Download APK. The same file is mirrored at
-`https://raw.githubusercontent.com/yathish-082/-Paraspara-D-k-apk-web-app/main/Paraspara-Diksha-debug.apk`.
-Allow installs from the browser, install, then enter the StudyAI server address
-once inside the app.
+URL) and tap Download APK. Mirrors:
+- Gofile: `https://gofile.io/d/ka2qv7Eq`
+- GitHub: `https://raw.githubusercontent.com/yathish-082/-Paraspara-D-k-apk-web-app/main/Paraspara-Diksha-debug.apk`
+
+Allow installs from the browser, install, then the app opens the deployed web
+app by default (`https://yathish-ai.vercel.app`).
 
 | Property | Value |
 |---|---|

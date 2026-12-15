@@ -4,6 +4,16 @@ All notable changes to the StudyAI web app and the **Paraspara Dīkṣā** APK.
 Newest first. The app version shown in `package.json` and the APK version
 (`scripts/build-apk.ps1`) are kept in step.
 
+## 1.1.2 — 2026-12-15
+
+Native file downloads.
+
+**Added**
+- The APK now handles downloads from the web app (PDF/CSV/JSON exports and file
+  links) through Android's DownloadManager, with the session cookie attached, so
+  exported files land in the phone's Downloads and can be opened.
+- APK mirrors on Gofile for easy phone downloads.
+
 ## 1.1.1 — 2026-12-15
 
 APK points at the deployed web app.
