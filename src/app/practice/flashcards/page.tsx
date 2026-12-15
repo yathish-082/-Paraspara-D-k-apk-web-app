@@ -172,7 +172,7 @@ function Flashcards() {
           <EmptyState
             icon={<CardsIcon size={24} />}
             title="No cards in the deck"
-            body="Upload a chapter and StudyAI builds cards from the sentences that carry facts, or add your own in ten seconds."
+            body="Upload a chapter and Paraspara Dīkṣā builds cards from the sentences that carry facts, or add your own in ten seconds."
             action={{ label: "Add a card", onClick: () => setAddOpen(true) }}
             secondary={{ label: "Upload a chapter", href: "/library" }}
           />

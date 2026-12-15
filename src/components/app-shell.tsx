@@ -6,24 +6,25 @@ import { usePathname, useRouter } from "next/navigation";
 import { invalidateMe, post, relative, useApi, useMe, cn } from "@/lib/client";
 import {
   BookIcon, CardsIcon, ChartIcon, FlameIcon, HomeIcon, InfoIcon, LogoutIcon, MenuIcon, MessageIcon,
-  SettingsIcon, ShieldIcon, SparklesIcon, TargetIcon, UserIcon, CalendarIcon, NoteIcon,
+  SettingsIcon, ShieldIcon, TargetIcon, UserIcon, CalendarIcon, NoteIcon,
   UsersIcon, OfflineIcon, BoltIcon, MapIcon, DownloadIcon,
 } from "./icons";
+import { BrandMark } from "./brand";
 import { EmptyState, Sheet, Skeleton } from "./ui";
 
 type NavItem = { href: string; label: string; icon: (p: { size?: number }) => ReactNode; badge?: number };
 
 const primary: NavItem[] = [
   { href: "/home", label: "Home", icon: HomeIcon },
-  { href: "/library", label: "Library", icon: BookIcon },
+  { href: "/syllabus", label: "Subjects", icon: MapIcon },
   { href: "/practice", label: "Practice", icon: CardsIcon },
   { href: "/mocks", label: "Mocks", icon: TargetIcon },
-  { href: "/progress", label: "Progress", icon: ChartIcon },
+  { href: "/library", label: "Library", icon: BookIcon },
 ];
 
 const secondary: NavItem[] = [
+  { href: "/progress", label: "Progress", icon: ChartIcon },
   { href: "/planner", label: "Planner", icon: CalendarIcon },
-  { href: "/syllabus", label: "Syllabus", icon: MapIcon },
   { href: "/current-affairs", label: "Current affairs", icon: BoltIcon },
   { href: "/answer-writing", label: "Answer writing", icon: NoteIcon },
   { href: "/community", label: "Community", icon: UsersIcon },
@@ -90,15 +91,9 @@ export function AppShell({
       <div className="mx-auto flex w-full max-w-[1280px]">
         {/* Desktop sidebar */}
         <aside className="sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col border-r border-line bg-surface px-3 py-4 lg:flex">
-          <Link href={me ? "/home" : "/"} className="mb-5 flex items-center gap-2.5 px-2">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand text-brand-ink">
-              <SparklesIcon size={19} />
-            </span>
-            <span>
-              <span className="block font-display text-[1.05rem] font-bold leading-tight">StudyAI</span>
-              <span className="block text-[0.6875rem] font-semibold text-ink3">Study smarter, not longer</span>
-            </span>
-          </Link>
+          <div className="mb-5 px-2">
+            <BrandMark href={me ? "/home" : "/"} size={38} subtitle="Study smarter, not longer" />
+          </div>
 
           <nav className="space-y-0.5" aria-label="Main">
             {primary.map((item) => {
@@ -182,12 +177,7 @@ export function AppShell({
               <button type="button" className="rounded-lg p-2 text-ink2 hover:bg-surface2 lg:hidden" onClick={() => setMenuOpen(true)} aria-label="Open menu">
                 <MenuIcon size={22} />
               </button>
-              <Link href={me ? "/home" : "/"} className="flex items-center gap-2 lg:hidden">
-                <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand text-brand-ink">
-                  <SparklesIcon size={16} />
-                </span>
-                <span className="font-display text-base font-bold">StudyAI</span>
-              </Link>
+              <BrandMark href={me ? "/home" : "/"} size={30} className="lg:hidden" />
 
               <div className="hidden min-w-0 items-center gap-2 lg:flex">
                 <h2 className="truncate font-display text-lg font-bold">{title ?? pageTitle(pathname)}</h2>
@@ -371,5 +361,5 @@ function pageTitle(pathname: string) {
   if (pathname.startsWith("/profile")) return "Profile";
   if (pathname.startsWith("/admin")) return "Admin";
   if (pathname.startsWith("/attempt")) return "Attempt review";
-  return "StudyAI";
+  return "Paraspara Dīkṣā";
 }

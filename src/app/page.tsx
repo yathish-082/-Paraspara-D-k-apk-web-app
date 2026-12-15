@@ -3,12 +3,13 @@ import {
   SparklesIcon, UploadIcon, CardsIcon, TargetIcon, ChartIcon, CalendarIcon, BoltIcon, ShieldIcon,
   CheckIcon, ArrowRight, OfflineIcon, LanguagesIcon, UsersIcon, DownloadIcon,
 } from "@/components/icons";
+import { BrandMark } from "@/components/brand";
 
 const features = [
   { icon: UploadIcon, title: "Upload anything", body: "PDF, DOCX, PPT, a photo of handwritten notes, a web page, a YouTube lecture transcript — or just paste text." },
   { icon: SparklesIcon, title: "A study kit in seconds", body: "One-line summary, revision notes, glossary, mind map, mnemonics and flashcards — every line traceable to the page it came from." },
   { icon: CardsIcon, title: "Cards that come back at the right time", body: "SM-2 spaced repetition catches leeches automatically. Four buttons, no guilt, about 6 minutes a day." },
-  { icon: CalendarIcon, title: "A plan that fits your date", body: "Tell StudyAI the exam and the date. It schedules study, revision and tests — and re-plans when you miss a day." },
+  { icon: CalendarIcon, title: "A plan that fits your date", body: "Tell Paraspara Dīkṣā the exam and the date. It schedules study, revision and tests — and re-plans when you miss a day." },
   { icon: TargetIcon, title: "Mocks in the real pattern", body: "Exam-accurate timers, negative marking, question palette, mark-for-review and a full solution review afterwards." },
   { icon: ChartIcon, title: "Fix the weak topic, not the whole subject", body: "Accuracy, speed and topic mastery. One tap turns a weak topic into a ten-question drill and a set of cards." },
 ];
@@ -26,10 +27,7 @@ export default function WelcomePage() {
     <div className="min-h-dvh bg-bg">
       <header className="sticky top-0 z-30 border-b border-line bg-surface/90 backdrop-blur">
         <div className="container-app flex h-16 items-center gap-3">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand text-brand-ink">
-            <SparklesIcon size={19} />
-          </span>
-          <span className="font-display text-lg font-bold">StudyAI</span>
+          <BrandMark href="/" size={34} />
           <nav className="ml-auto flex items-center gap-2">
             <a href="/Paraspara-Diksha.apk" download="Paraspara-Diksha.apk" className="btn-ghost btn-sm hidden sm:inline-flex">
               <DownloadIcon size={15} /> Android app
@@ -53,7 +51,7 @@ export default function WelcomePage() {
               <span className="text-brand">A plan that actually fits.</span>
             </h1>
             <p className="mt-4 max-w-xl text-[1.0625rem] leading-7 text-ink2">
-              StudyAI turns your own notes into summaries, flashcards and exam-pattern mock tests — then schedules
+              Paraspara Dīkṣā turns your own notes into summaries, flashcards and exam-pattern mock tests — then schedules
               the next 100 days so you always know what to open today. No clutter, no fake PYQs, no 40-minute videos.
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-2.5">
@@ -226,7 +224,7 @@ export default function WelcomePage() {
 
       <footer className="border-t border-line bg-surface">
         <div className="container-app flex flex-wrap items-center justify-between gap-3 py-6 text-xs text-ink3">
-          <p>© {new Date().getFullYear()} StudyAI. Built for Indian aspirants. Not affiliated with any commission.</p>
+          <p>© {new Date().getFullYear()} Paraspara Dīkṣā. Built for Indian aspirants. Not affiliated with any commission.</p>
           <div className="flex flex-wrap gap-4">
             <Link href="/signin" className="hover:text-ink">Sign in</Link>
             <Link href="/offline" className="hover:text-ink">Offline help</Link>

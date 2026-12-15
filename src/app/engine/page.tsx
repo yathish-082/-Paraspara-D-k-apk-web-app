@@ -65,7 +65,7 @@ function Engine() {
         <div>
           <h1 className="font-display text-2xl font-bold tracking-tight">Engine & data</h1>
           <p className="mt-0.5 text-sm text-ink2">
-            What actually runs behind StudyAI, what is optional, and what happens when a service is down.
+            What actually runs behind Paraspara Dīkṣā, what is optional, and what happens when a service is down.
           </p>
         </div>
         <button type="button" className="btn-sm btn-outline" onClick={data.reload}>
@@ -83,7 +83,7 @@ function Engine() {
       <div className="flex items-start gap-2.5 rounded-xl border border-brand/30 bg-brand-soft px-4 py-3 text-sm text-brand">
         <InfoIcon size={17} className="mt-0.5 shrink-0" />
         <p>
-          StudyAI never depends on an external AI service to work. The summaries, flashcards, quizzes and answer feedback run on a
+          Paraspara Dīkṣā never depends on an external AI service to work. The summaries, flashcards, quizzes and answer feedback run on a
           built-in study engine. Java, C++ and Swift are accelerators and mobile hosts — if they are offline, the TypeScript engine
           answers instead and nothing breaks.
         </p>

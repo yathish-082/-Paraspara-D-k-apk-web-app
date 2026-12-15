@@ -4,6 +4,23 @@ All notable changes to the StudyAI web app and the **Paraspara Dīkṣā** APK.
 Newest first. The app version shown in `package.json` and the APK version
 (`scripts/build-apk.ps1`) are kept in step.
 
+## 1.2.0 — 2026-12-15
+
+Rebrand + new home for the APK/web app. (The APK shell itself is unchanged at 1.1.2.)
+
+**Changed**
+- The whole app is now **Paraspara Dīkṣā** with the emblem logo: the StudyAI name
+  and sparkle mark are gone from headers, navigation, page titles, the PWA manifest,
+  metadata and the seeded content in the database.
+- New `BrandMark` component used by every header (sidebar, mobile bar, landing,
+  sign-in, mentor view, download page).
+- Home redesigned mobile-first: exam "mission" card (days left, streak, accuracy,
+  continue), a subjects rail with chapter progress and **Start Chapter**, practice
+  shortcuts, today's plan and analytics.
+- Bottom tabs now follow the reference layout: **Home · Subjects · Practice · Mocks · Library**
+  (Progress moved to the menu).
+- Primary colour refreshed from indigo to a confident blue; dark theme updated to match.
+
 ## 1.1.2 — 2026-12-15
 
 Native file downloads.

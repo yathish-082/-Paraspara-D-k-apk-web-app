@@ -3,11 +3,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
-import { Card, EmptyState, ErrorNote, Meter, PageSkeleton, Pill, Stat, useFlash } from "@/components/ui";
+import { Card, EmptyState, ErrorNote, Meter, PageSkeleton, Pill, Skeleton, Stat, useFlash } from "@/components/ui";
 import { Sparkline } from "@/components/charts";
 import {
-  ArrowRight, BoltIcon, CalendarIcon, CardsIcon, CheckIcon, ClockIcon, FlameIcon, PlusIcon, SparklesIcon,
-  TargetIcon, UploadIcon, WarningIcon, PlayIcon, TrophyIcon, RefreshIcon,
+  ArrowRight, BoltIcon, CardsIcon, CheckIcon, ClockIcon, FlameIcon, SparklesIcon,
+  TargetIcon, WarningIcon, PlayIcon, TrophyIcon, RefreshIcon, BookIcon, MapIcon, NoteIcon,
 } from "@/components/icons";
 import { patch, pct, useApi, cn, minutesLabel, fmtDate } from "@/lib/client";
 
@@ -39,6 +39,36 @@ type Dash = {
   accuracy30: number;
 };
 
+type SubjectTopic = {
+  id: string;
+  topic: string;
+  weight: number;
+  status: "not_started" | "learning" | "revised" | "mastered";
+  pyqCount: number;
+  mastery: number | null;
+  attempts: number;
+};
+
+type Subject = {
+  subject: string;
+  topics: SubjectTopic[];
+  done: number;
+  total: number;
+  pyq: number;
+  coverage: number;
+};
+
+type Syllabus = {
+  needsExam?: boolean;
+  exam: { id: string; name: string; short: string } | null;
+  subjects: Subject[];
+  coverage: number;
+  totalTopics: number;
+  doneTopics: number;
+  pyqLoaded: number;
+  note: string | null;
+};
+
 const KIND_META: Record<string, { label: string; tone: "brand" | "good" | "warn" | "neutral" | "accent"; href: (i: PlanItem) => string }> = {
   study: { label: "Study", tone: "brand", href: (i) => `/library?q=${encodeURIComponent(i.topic ?? "")}` },
   revision: { label: "Revise", tone: "warn", href: () => "/practice/flashcards" },
@@ -46,6 +76,15 @@ const KIND_META: Record<string, { label: string; tone: "brand" | "good" | "warn"
   test: { label: "Test", tone: "accent", href: () => "/mocks" },
   break: { label: "Break", tone: "neutral", href: () => "/planner" },
 };
+
+/** Each subject gets a stable colour band and icon, in the order the API returns them. */
+const SUBJECT_STYLE = [
+  { bar: "bg-brand", soft: "bg-brand-soft", text: "text-brand", icon: BookIcon },
+  { bar: "bg-accent", soft: "bg-accent-soft", text: "text-accent-ink", icon: MapIcon },
+  { bar: "bg-good", soft: "bg-good-soft", text: "text-good", icon: TargetIcon },
+  { bar: "bg-bad", soft: "bg-bad-soft", text: "text-bad", icon: NoteIcon },
+  { bar: "bg-warn", soft: "bg-warn-soft", text: "text-warn", icon: TrophyIcon },
+];
 
 export default function HomePage() {
   return (
@@ -57,13 +96,14 @@ export default function HomePage() {
 
 function Home() {
   const dash = useApi<Dash>("/api/dashboard");
+  const syl = useApi<Syllabus>("/api/syllabus");
   const flash = useFlash();
   const [marking, setMarking] = useState<string | null>(null);
   const [localDone, setLocalDone] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (dash.data?.exam) {
-      document.title = `Today · ${dash.data.exam.short} · StudyAI`;
+      document.title = `Today · ${dash.data.exam.short} · Paraspara Dīkṣā`;
     }
   }, [dash.data?.exam]);
 
@@ -76,7 +116,7 @@ function Home() {
       <EmptyState
         icon={<TargetIcon size={24} />}
         title="Pick your exam to start"
-        body="Three quick questions — exam, date, hours — and StudyAI builds a day-by-day plan with revision and mocks."
+        body="Three quick questions — exam, date, hours — and Paraspara Dīkṣā builds a day-by-day plan with revision and mocks."
         action={{ label: "Set up my plan", href: "/onboarding" }}
         secondary={{ label: "Explore the library first", href: "/library" }}
       />
@@ -100,30 +140,58 @@ function Home() {
   };
 
   const trendPoints = d.trend.length ? d.trend.map((t) => t.accuracy) : [0, 0];
+  const subjects = syl.data?.subjects ?? [];
+
+  const practice = [
+    { href: "/practice/quiz", Icon: SparklesIcon, label: "Quick quiz", hint: "10 adaptive questions", card: "border-brand/25 bg-brand-soft/40", iconWrap: "bg-brand text-brand-ink" },
+    { href: "/practice/flashcards", Icon: CardsIcon, label: "Flashcards", hint: `${d.cards.due} due now`, card: "border-accent/25 bg-accent-soft/50", iconWrap: "bg-accent text-white" },
+    { href: "/mocks", Icon: TargetIcon, label: "Mock test", hint: "Exam pattern", card: "border-good/25 bg-good-soft/50", iconWrap: "bg-good text-white" },
+    { href: "/current-affairs", Icon: BoltIcon, label: "Current affairs", hint: "Today's notes", card: "border-warn/25 bg-warn-soft/50", iconWrap: "bg-warn text-white" },
+  ];
 
   return (
     <div className="space-y-4">
-      <div className="animate-fade flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-wide text-brand">
-            {new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}
-          </p>
-          <h1 className="mt-0.5 font-display text-[1.55rem] font-bold leading-tight sm:text-2xl">
-            {greeting()}, {d.user.name.split(/\s+/)[0]}.
-          </h1>
-          <p className="mt-0.5 text-sm text-ink2">
-            {d.exam.short} · {d.exam.daysLeft ?? "—"} days left · {d.exam.level} baseline
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href="/practice/flashcards" className="btn-outline btn-sm">
-            <CardsIcon size={16} /> Review cards
-          </Link>
-          <Link href="/practice/quiz" className="btn-primary btn-sm">
-            <PlayIcon size={15} /> Quick quiz
+      {/* Exam header + mission card, like the reference's "Preparing for…" bar. */}
+      <section className="relative overflow-hidden rounded-3xl bg-brand p-5 text-brand-ink shadow-card">
+        <div className="pointer-events-none absolute -right-10 -top-12 h-44 w-44 rounded-full bg-white/10" aria-hidden="true" />
+        <div className="pointer-events-none absolute -bottom-16 -left-8 h-40 w-40 rounded-full bg-white/5" aria-hidden="true" />
+        <div className="relative flex items-center gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/icon-paraspara-192.png" alt="" className="h-12 w-12 shrink-0 rounded-2xl ring-2 ring-white/30" />
+          <div className="min-w-0">
+            <p className="text-[0.625rem] font-bold uppercase tracking-[0.18em]">Preparing for</p>
+            <p className="truncate font-display text-xl font-bold leading-tight">{d.exam.name}</p>
+            <p className="text-xs">
+              {d.exam.date ? `Exam on ${fmtDate(d.exam.date)}` : "Exam date not set"} · {d.exam.dailyHours}h/day
+            </p>
+          </div>
+          <Link href="/onboarding" className="ml-auto shrink-0 rounded-xl bg-white/15 px-2.5 py-1.5 text-[0.6875rem] font-bold hover:bg-white/25">
+            Change
           </Link>
         </div>
-      </div>
+
+        <div className="relative mt-4 grid grid-cols-3 gap-2 text-center">
+          {([
+            [d.exam.daysLeft ?? "—", "days left"],
+            [`${d.streak.current}d`, "streak"],
+            [pct(d.week.accuracy), "accuracy"],
+          ] as [string | number, string][]).map(([value, label]) => (
+            <div key={label} className="rounded-2xl bg-white/10 px-1 py-2">
+              <div className="font-display text-lg font-bold leading-tight tabular-nums">{value}</div>
+              <div className="text-[0.625rem] font-semibold uppercase tracking-wide">{label}</div>
+            </div>
+          ))}
+        </div>
+
+        <Link
+          href={d.continueCard?.href ?? "/practice/quiz"}
+          className="relative mt-3 flex items-center gap-2 rounded-2xl bg-white/15 px-3.5 py-3 text-sm font-semibold hover:bg-white/25"
+        >
+          <PlayIcon size={16} />
+          <span className="min-w-0 flex-1 truncate">{d.continueCard ? d.continueCard.title : "Start a quick quiz"}</span>
+          <ArrowRight size={16} />
+        </Link>
+      </section>
 
       {flash.node ? <div>{flash.node}</div> : null}
 
@@ -138,21 +206,95 @@ function Home() {
         </div>
       ) : null}
 
+      {/* Subjects rail: progress + the next chapter to open. */}
+      <section className="space-y-2">
+        <div className="flex items-end justify-between gap-2">
+          <div>
+            <h2 className="font-display text-lg font-bold">Subjects</h2>
+            <p className="text-xs text-ink3">
+              {syl.data
+                ? `${syl.data.coverage}% coverage · ${syl.data.doneTopics}/${syl.data.totalTopics} topics touched`
+                : "Your exam syllabus, chapter by chapter"}
+            </p>
+          </div>
+          <Link href="/syllabus" className="btn-xs btn-ghost shrink-0">
+            All <ArrowRight size={12} />
+          </Link>
+        </div>
+
+        {syl.loading ? (
+          <div className="flex gap-3 overflow-hidden">
+            <Skeleton className="h-52 w-[265px] shrink-0 rounded-2xl" />
+            <Skeleton className="h-52 w-[265px] shrink-0 rounded-2xl" />
+          </div>
+        ) : !subjects.length ? (
+          <Card className="flex items-center justify-between gap-3 p-4">
+            <p className="text-sm text-ink2">Set your exam to see subjects and chapters here.</p>
+            <Link href="/onboarding" className="btn-xs btn-primary shrink-0">Set up</Link>
+          </Card>
+        ) : (
+          <div className="-mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0">
+            {subjects.slice(0, 8).map((s, i) => {
+              const style = SUBJECT_STYLE[i % SUBJECT_STYLE.length];
+              const Icon = style.icon;
+              const next = s.topics.find((t) => !["learning", "revised", "mastered"].includes(t.status)) ?? s.topics[0];
+              const chapterNo = next ? s.topics.findIndex((t) => t.id === next.id) + 1 : 1;
+              return (
+                <article key={s.subject} className="card w-[265px] shrink-0 snap-start overflow-hidden p-0">
+                  <div className={cn("h-1.5 w-full", style.bar)} />
+                  <div className="space-y-2 p-3.5">
+                    <div className="flex items-center gap-2">
+                      <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-xl", style.soft, style.text)}>
+                        <Icon size={17} />
+                      </span>
+                      <h3 className="min-w-0 flex-1 truncate font-display text-[0.95rem] font-bold">{s.subject}</h3>
+                      {s.pyq ? <span className="badge shrink-0">{s.pyq} PYQ</span> : null}
+                    </div>
+                    <p className="text-[0.6875rem] text-ink3">
+                      {s.total} topics · {s.done} done · {s.coverage}% covered
+                    </p>
+                    <div className="rounded-xl bg-surface2 p-2.5">
+                      <div className="flex items-center gap-1.5">
+                        <span className="badge shrink-0">CH {chapterNo}</span>
+                        <p className="truncate text-xs font-semibold">{next?.topic ?? "All chapters done"}</p>
+                      </div>
+                      <div className="mt-2 flex items-center gap-2">
+                        <Meter value={s.coverage} />
+                        <span className="shrink-0 text-[0.625rem] font-semibold text-ink3">{s.done}/{s.total}</span>
+                      </div>
+                    </div>
+                    <Link
+                      href={next ? `/practice/quiz?topic=${encodeURIComponent(next.topic)}` : "/syllabus"}
+                      className="btn-sm btn-primary w-full"
+                    >
+                      Start Chapter <ArrowRight size={14} />
+                    </Link>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Practice shortcuts. */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {practice.map((a) => {
+          const Icon = a.Icon;
+          return (
+            <Link key={a.href} href={a.href} className={cn("rounded-2xl border p-3 transition hover:shadow-card", a.card)}>
+              <span className={cn("grid h-9 w-9 place-items-center rounded-xl", a.iconWrap)}>
+                <Icon size={18} />
+              </span>
+              <p className="mt-2 text-sm font-bold leading-tight">{a.label}</p>
+              <p className="text-[0.6875rem] text-ink3">{a.hint}</p>
+            </Link>
+          );
+        })}
+      </div>
+
       <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
         <div className="space-y-4">
-          {d.continueCard ? (
-            <Link href={d.continueCard.href} className="card block border-brand/30 bg-brand-soft/40 p-4 transition hover:bg-brand-soft/70">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <span className="badge bg-brand text-white">CONTINUE</span>
-                  <h2 className="mt-1.5 font-display text-lg font-bold">{d.continueCard.title}</h2>
-                  <p className="mt-0.5 text-sm text-ink2">{d.continueCard.subtitle}</p>
-                </div>
-                <span className="btn-xs btn-primary shrink-0">{d.continueCard.cta}</span>
-              </div>
-            </Link>
-          ) : null}
-
           <Card>
             <div className="mb-3 flex items-center justify-between gap-2">
               <div>
@@ -302,28 +444,6 @@ function Home() {
             </Link>
           ) : null}
 
-          <Card>
-            <h2 className="mb-2 font-display text-base font-bold">Quick actions</h2>
-            <div className="grid grid-cols-2 gap-2">
-              {[
-                { href: "/library", icon: UploadIcon, label: "Upload material" },
-                { href: "/practice/quiz", icon: SparklesIcon, label: "Generate quiz" },
-                { href: "/mocks", icon: TargetIcon, label: "Mock centre" },
-                { href: "/current-affairs", icon: BoltIcon, label: "Current affairs" },
-                { href: "/planner", icon: CalendarIcon, label: "Planner" },
-                { href: "/syllabus", icon: PlusIcon, label: "Syllabus tracker" },
-              ].map((a) => {
-                const Icon = a.icon;
-                return (
-                  <Link key={a.href + a.label} href={a.href} className="flex items-center gap-2 rounded-xl border border-line px-2.5 py-2.5 text-xs font-semibold hover:bg-surface2">
-                    <Icon size={16} className="shrink-0 text-brand" />
-                    <span className="min-w-0 truncate">{a.label}</span>
-                  </Link>
-                );
-              })}
-            </div>
-          </Card>
-
           {d.notifications.length ? (
             <Card>
               <h2 className="mb-2 font-display text-base font-bold">Recent</h2>
@@ -348,12 +468,4 @@ function Home() {
       </div>
     </div>
   );
-}
-
-function greeting() {
-  const h = new Date().getHours();
-  if (h < 5) return "Still up";
-  if (h < 12) return "Good morning";
-  if (h < 17) return "Good afternoon";
-  return "Good evening";
 }

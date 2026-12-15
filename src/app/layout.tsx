@@ -4,14 +4,14 @@ import { AppProviders } from "@/components/app-providers";
 
 export const metadata: Metadata = {
   title: {
-    default: "StudyAI — study smarter, not longer",
-    template: "%s · StudyAI",
+    default: "Paraspara Dīkṣā — study smarter, not longer",
+    template: "%s · Paraspara Dīkṣā",
   },
   description:
     "Turn any PDF, note, link or lecture into summaries, flashcards and mock tests. An adaptive planner for UPSC, State PSC, SSC, RRB, NDA and CDS — built for Indian aspirants on a phone and a slow connection.",
-  applicationName: "StudyAI",
+  applicationName: "Paraspara Dīkṣā",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, statusBarStyle: "default", title: "StudyAI" },
+  appleWebApp: { capable: true, statusBarStyle: "default", title: "Paraspara Dīkṣā" },
   icons: {
     icon: [
       { url: "/icon.svg", type: "image/svg+xml" },

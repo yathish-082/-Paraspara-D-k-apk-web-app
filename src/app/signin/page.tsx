@@ -4,7 +4,8 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ApiError, fetchMe, invalidateMe, post } from "@/lib/client";
-import { SparklesIcon, ArrowRight, CheckIcon, ShieldIcon, BoltIcon } from "@/components/icons";
+import { ArrowRight, CheckIcon, ShieldIcon, BoltIcon } from "@/components/icons";
+import { BrandMark } from "@/components/brand";
 import { ErrorNote, Field, Flash, PageHeader } from "@/components/ui";
 
 type Mode = "login" | "signup" | "otp";
@@ -80,12 +81,7 @@ function SignInInner() {
   return (
     <div className="min-h-dvh bg-bg">
       <header className="container-app flex h-16 items-center justify-between">
-        <Link href="/" className="flex items-center gap-2">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand text-brand-ink">
-            <SparklesIcon size={19} />
-          </span>
-          <span className="font-display text-lg font-bold">StudyAI</span>
-        </Link>
+        <BrandMark href="/" size={34} name="Paraspara Dīkṣā" />
         <Link href="/" className="btn-ghost btn-sm">
           Back
         </Link>

@@ -116,7 +116,7 @@ function Offline() {
       const choice = await installPrompt.userChoice;
       if (choice.outcome === "accepted") {
         setInstalled(true);
-        flash.show("Installed. Open StudyAI from your home screen — it launches full screen.");
+        flash.show("Installed. Open Paraspara Dīkṣā from your home screen — it launches full screen.");
       } else {
         flash.show("Install cancelled. You can install any time from this page.", "info");
       }
@@ -169,7 +169,7 @@ function Offline() {
         <div>
           <h1 className="font-display text-2xl font-bold tracking-tight">Offline & app</h1>
           <p className="mt-0.5 text-sm text-ink2">
-            Install StudyAI, keep chapters on the phone, and stay light on data. Built for a slow train and a small data pack.
+            Install Paraspara Dīkṣā, keep chapters on the phone, and stay light on data. Built for a slow train and a small data pack.
           </p>
         </div>
         <Pill tone={online ? "good" : "warn"}>{online ? "Online" : "Offline"}</Pill>

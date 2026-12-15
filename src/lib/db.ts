@@ -1,5 +1,5 @@
 /**
- * StudyAI data layer.
+ * Paraspara Dīkṣā data layer.
  *
  * Uses Node's built-in `node:sqlite` (Node >= 22.13 / 24) so the app ships with a
  * real SQL database and zero native build steps. Swapping this single file for

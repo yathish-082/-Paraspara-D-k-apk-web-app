@@ -91,7 +91,7 @@ export async function GET() {
         prompts: PROMPTS,
         history: history.map((h) => ({ ...h, feedback: undefined })),
         averageScore: avg,
-        note: "Practice prompts are authored by StudyAI to mirror the real directive words. They are not previous-year questions.",
+        note: "Practice prompts are authored by Paraspara Dīkṣā to mirror the real directive words. They are not previous-year questions.",
         rubric: ["Length", "Structure", "Directive", "Content coverage", "Clarity"],
       };
     }),

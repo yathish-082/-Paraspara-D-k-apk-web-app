@@ -2,9 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 import Link from "next/link";
 import { ArrowRight, CheckIcon, DownloadIcon, OfflineIcon, ShieldIcon, WarningIcon } from "@/components/icons";
+import { BrandMark } from "@/components/brand";
 
 export const metadata = {
-  title: "Download Paraspara Dīkṣā · StudyAI",
+  title: "Download Paraspara Dīkṣā · Paraspara Dīkṣā",
   description: "Install the Paraspara Dīkṣā Android app (APK) on your phone.",
 };
 
@@ -24,7 +25,7 @@ const steps = [
   "Open this page on your Android phone and tap Download.",
   "When Chrome asks, allow installs from this source (Settings → Install unknown apps).",
   "Open the downloaded Paraspara-Diksha.apk and tap Install. Android 7 or newer.",
-  "Open the app and enter your StudyAI server address once (for example http://192.168.0.114:3000 on the same Wi-Fi, or the deployed https URL). It is saved for next time.",
+  "Open the app and enter your Paraspara Dīkṣā server address once (for example http://192.168.0.114:3000 on the same Wi-Fi, or the deployed https URL). It is saved for next time.",
 ];
 
 export default function DownloadPage() {
@@ -33,10 +34,7 @@ export default function DownloadPage() {
     <div className="min-h-dvh bg-bg">
       <header className="border-b border-line bg-surface/90">
         <div className="container-app flex h-16 items-center gap-3">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand text-brand-ink">
-            <ShieldIcon size={19} />
-          </span>
-          <span className="font-display text-lg font-bold">StudyAI</span>
+          <BrandMark href="/" size={34} />
           <nav className="ml-auto flex items-center gap-2">
             <Link href="/" className="btn-ghost btn-sm">Home</Link>
             <Link href="/signin" className="btn-outline btn-sm">
@@ -56,7 +54,7 @@ export default function DownloadPage() {
             </p>
             <h1 className="font-display text-3xl font-bold tracking-tight">Paraspara Dīkṣā</h1>
             <p className="mt-2 text-sm leading-6 text-ink2">
-              The StudyAI companion for your phone. Trust · Commitment · Everything.
+              The Paraspara Dīkṣā companion for your phone. Trust · Commitment · Everything.
             </p>
             <p className="mt-1 text-xs text-ink3">
               {kb ? `~${kb} KB` : "~250 KB"} · Android 7+ · arm64, armv7 and x86_64 · no Play Store needed
@@ -88,13 +86,13 @@ export default function DownloadPage() {
           <section className="card space-y-1.5 p-4">
             <h3 className="flex items-center gap-2 text-sm font-bold"><CheckIcon size={15} className="text-good" /> What you get</h3>
             <p className="text-xs leading-5 text-ink3">
-              The full StudyAI web app in a native shell: notes, cards, mocks, planner and progress, with file uploads working from the phone.
+              The full Paraspara Dīkṣā web app in a native shell: notes, cards, mocks, planner and progress, with file uploads working from the phone.
             </p>
           </section>
           <section className="card space-y-1.5 p-4">
             <h3 className="flex items-center gap-2 text-sm font-bold"><OfflineIcon size={15} className="text-brand" /> Needs the server once</h3>
             <p className="text-xs leading-5 text-ink3">
-              The APK is a shell: your study data lives on the StudyAI server. On first open, enter the server address; the app retries gracefully when it cannot reach it.
+              The APK is a shell: your study data lives on the Paraspara Dīkṣā server. On first open, enter the server address; the app retries gracefully when it cannot reach it.
             </p>
           </section>
         </div>

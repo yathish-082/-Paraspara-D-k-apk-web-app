@@ -1,6 +1,6 @@
 {
-  "name": "StudyAI — study companion & mock tests",
-  "short_name": "StudyAI",
+  "name": "Paraspara Dīkṣā — study companion & mock tests",
+  "short_name": "Paraspara Dīkṣā",
   "description": "Summaries, flashcards, adaptive planning and exam-pattern mock tests for UPSC, State PSC, SSC, RRB, NDA and CDS.",
   "id": "/",
   "start_url": "/home",
@@ -9,7 +9,7 @@
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait-primary",
   "background_color": "#f6f7fb",
-  "theme_color": "#4338ca",
+  "theme_color": "#2563eb",
   "lang": "en-IN",
   "dir": "ltr",
   "categories": ["education", "productivity"],

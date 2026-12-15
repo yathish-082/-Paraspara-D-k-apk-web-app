@@ -8,6 +8,7 @@ import {
   TargetIcon, TrophyIcon, UsersIcon, WarningIcon,
 } from "@/components/icons";
 import { fmtDate, fmtDateTime, minutesLabel, useApi, cn } from "@/lib/client";
+import { BrandMark } from "@/components/brand";
 
 type Payload = {
   notFound?: boolean;
@@ -31,8 +32,7 @@ export default function MentorPage() {
     <div className="min-h-dvh bg-bg">
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex h-14 max-w-4xl items-center gap-2.5 px-4">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand text-brand-ink"><SparklesIcon size={16} /></span>
-          <span className="font-display text-base font-bold">StudyAI</span>
+          <BrandMark href="/" size={30} />
           <span className="ml-1 rounded-full bg-brand-soft px-2 py-0.5 text-[0.625rem] font-bold uppercase tracking-wide text-brand">Mentor view</span>
           <span className="ml-auto inline-flex items-center gap-1 text-[0.6875rem] font-semibold text-ink3"><ShieldIcon size={13} /> Read-only</span>
         </div>
@@ -48,7 +48,7 @@ export default function MentorPage() {
             icon={<ShieldIcon size={24} />}
             title="This mentor link is not valid"
             body={data.data?.message ?? "Ask the student to share a fresh link from Profile → Mentor access. Old links stop working when a new one is generated."}
-            action={{ label: "Go to StudyAI", href: "/" }}
+            action={{ label: "Go to Paraspara Dīkṣā", href: "/" }}
           />
         ) : (
           <MentorView d={data.data} />
@@ -228,10 +228,10 @@ function MentorView({ d }: { d: Payload }) {
           <div className="rounded-2xl border border-brand/25 bg-brand-soft/50 p-3.5">
             <p className="flex items-start gap-2 text-xs leading-5 text-brand">
               <InfoIcon size={14} className="mt-0.5 shrink-0" />
-              Scores and cut-off comparisons on StudyAI are practice indicators, not predictions of an official result.
+              Scores and cut-off comparisons on Paraspara Dīkṣā are practice indicators, not predictions of an official result.
             </p>
             <Link href="/" className="btn-sm btn-outline mt-2.5 w-full">
-              <SparklesIcon size={14} /> What is StudyAI? <ArrowRight size={13} />
+              <SparklesIcon size={14} /> What is Paraspara Dīkṣā? <ArrowRight size={13} />
             </Link>
           </div>
         </div>

@@ -83,7 +83,7 @@ export async function extractUrl(url: string): Promise<ExtractResult & { title: 
   try {
     const res = await fetch(url, {
       signal: controller.signal,
-      headers: { "user-agent": "StudyAI/1.0 (student study tool)" },
+      headers: { "user-agent": "ParasparaDiksha/1.0 (student study tool)" },
       redirect: "follow",
     });
     if (!res.ok) throw new Error(`Could not fetch the page (${res.status}).`);
@@ -119,7 +119,7 @@ export async function extractYoutube(url: string): Promise<ExtractResult & { tit
     text: "",
     pageCount: 0,
     needsTranscript: true,
-    note: `“${title}”${author ? ` by ${author}` : ""}. Transcripts are not downloaded automatically. Paste the transcript or your notes from the video and StudyAI will build summaries, cards and quizzes from them.`,
+    note: `“${title}”${author ? ` by ${author}` : ""}. Transcripts are not downloaded automatically. Paste the transcript or your notes from the video and Paraspara Dīkṣā will build summaries, cards and quizzes from them.`,
   };
 }
 

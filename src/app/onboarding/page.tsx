@@ -523,7 +523,7 @@ function Diagnostic({
       {error ? <ErrorNote message={error} /> : null}
 
       <div className="rounded-xl border border-brand/30 bg-brand-soft p-3.5 text-sm text-brand">
-        <b>Next:</b> StudyAI will create a day-by-day plan up to {examDate}, with revision every third day and a mock
+        <b>Next:</b> Paraspara Dīkṣā will create a day-by-day plan up to {examDate}, with revision every third day and a mock
         every week.
       </div>
 

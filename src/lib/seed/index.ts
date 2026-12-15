@@ -140,7 +140,7 @@ function seedQuestions() {
         String(answerIdx),
         explanation,
         "",
-        "Practice bank · authored for StudyAI",
+        "Practice bank · authored for Paraspara Dīkṣā",
         0,
         0,
         1,
@@ -857,7 +857,7 @@ function seedAdmin() {
     `INSERT INTO users(id, name, email, phone, password_hash, role, language, plan, is_guest, onboarded, settings, mentor_token, created_at)
      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     "usr_admin",
-    "StudyAI Admin",
+    "Paraspara Dīkṣā Admin",
     "admin@studyai.app",
     null,
     hashPassword("admin1234"),

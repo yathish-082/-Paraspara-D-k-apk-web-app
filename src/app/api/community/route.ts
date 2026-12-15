@@ -79,7 +79,7 @@ export async function GET(req: Request) {
           ? get<{ n: number }>("SELECT COUNT(*) AS n FROM streaks s JOIN users u ON u.id=s.user_id WHERE u.is_guest=0 AND s.xp > ?", mineRow.xp)?.n ?? 0
           : 0;
         return {
-          scope: "All students on this StudyAI database",
+          scope: "All students on this Paraspara Dīkṣā database",
           leaderboard: rows.map((r, i) => ({
             rank: i + 1,
             name: MASK(r.name),
