@@ -27,13 +27,41 @@ npm run dev            # http://localhost:3000  (and http://<your-LAN-ip>:3000)
 The database is created and seeded on the first request: `.data/studyai.db`.
 Delete the `.data` folder to reseed from scratch.
 
+**Your database, as a developer**
+
+There is no database URL — SQLite is a single file on this laptop:
+
+`C:\Users\VICTUS\Desktop\studyai\.data\studyai.db`
+
+Three ways to control it:
+
+| What | How |
+|---|---|
+| In the app (owner) | http://localhost:3000/admin → **People** for accounts, **Flags** for features, **Import PYQ** / **Review queue** for content |
+| Terminal SQL console | `npm run db` (interactive) or `npm run db -- "SELECT * FROM users"`, `.tables`, `.schema users` |
+| Graphical browser | [DB Browser for SQLite](https://sqlitebrowser.org/dl/) → open the file above (stop the server before schema edits) |
+
+Back up by copying that one file while the server is stopped. The database is
+deliberately not pushed to GitHub (it holds sessions, uploads and personal data).
+
 **Demo accounts**
 
 | Role | Email | Password |
 |---|---|---|
 | Student (male, UPSC) — **Arjun** | `demo@studyai.app` | `demo1234` |
 | Student (female, APPSC G2) — **Eerakshi** | `eerakshi@studyai.app` | `demo1234` |
-| Admin | `admin@studyai.app` | `admin1234` |
+| Admin (content) | `admin@studyai.app` | `admin1234` |
+| **Owner** (total control) | `nanduriyathiswar8246@gmail.com` | `Yathish@123E` |
+
+The owner is a superset of admin. Sign in with the owner email and password, open
+**Control** in the sidebar, and use the **People** tab to edit any account, change
+roles, add accounts, reset passwords or delete accounts. The content tabs
+(review queue, PYQ import, reports, flags) are shared with admin.
+
+> The owner password is committed in `src/lib/seed/index.ts`. This repo is
+> public, so anyone can read it. Before exposing the app beyond your laptop, set
+> `OWNER_EMAIL` and `OWNER_PASSWORD` in `.env.local` and change the password from
+> the People panel.
 
 Other ways in: OTP login (phone, dev code `123456`), guest mode (one full
 quiz), and a demo Google button. Read-only mentor links are seeded at
@@ -44,7 +72,7 @@ quiz), and a demo Google button. Read-only mentor links are seeded at
 ```powershell
 npm run typecheck      # clean
 npm test               # 22 engine tests (vitest)
-npm run smoke          # 41 checks against a running dev server
+npm run smoke          # 53 checks against a running dev server
 npm run build          # production build
 ```
 

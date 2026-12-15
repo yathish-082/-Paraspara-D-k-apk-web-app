@@ -16,9 +16,22 @@ export const EERAKSHI_USER_ID = "usr_eerakshi";
 export const ARJUN_MENTOR_TOKEN = "arjun-progress-7f3k";
 export const EERAKSHI_MENTOR_TOKEN = "eerakshi-progress-9k2p";
 
+/**
+ * The owner account has total control over the app.
+ * Override the credentials with OWNER_EMAIL / OWNER_PASSWORD (e.g. in .env.local)
+ * before deploying anywhere public - the defaults are committed to the repo.
+ */
+export const OWNER_USER_ID = "usr_owner";
+const OWNER_EMAIL_ENV = (process.env.OWNER_EMAIL ?? "").trim();
+export const OWNER_EMAIL = (OWNER_EMAIL_ENV || "nanduriyathiswar8246@gmail.com").toLowerCase();
+export const OWNER_PASSWORD = process.env.OWNER_PASSWORD || "Yathish@123E";
+
 export function ensureSeed() {
   const existing = get<{ value: string }>("SELECT value FROM seed_meta WHERE key='version'");
-  if (existing?.value === SEED_VERSION) return { seeded: false };
+  if (existing?.value === SEED_VERSION) {
+    ensureOwnerAccount();
+    return { seeded: false };
+  }
 
   tx(() => {
     seedFlags();
@@ -32,7 +45,35 @@ export function ensureSeed() {
     seedAdmin();
     run("INSERT INTO seed_meta(key, value) VALUES('version', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", SEED_VERSION);
   });
+  ensureOwnerAccount();
   return { seeded: true };
+}
+
+/** Idempotent: adds the owner to an existing database without reseeding it. */
+function ensureOwnerAccount() {
+  const existing = get<{ id: string; role: string }>("SELECT id, role FROM users WHERE lower(email)=?", OWNER_EMAIL);
+  if (existing) {
+    if (existing.role !== "owner") run("UPDATE users SET role='owner' WHERE id=?", existing.id);
+    return;
+  }
+  run(
+    `INSERT INTO users(id, name, email, phone, password_hash, role, language, plan, is_guest, onboarded, settings, mentor_token, created_at)
+     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    OWNER_USER_ID,
+    "Yathish (Owner)",
+    OWNER_EMAIL,
+    null,
+    hashPassword(OWNER_PASSWORD),
+    "owner",
+    "en",
+    "pro",
+    0,
+    1,
+    toJson({ theme: "system", fontSize: "md", reducedMotion: false, lowData: false, owner: true }),
+    null,
+    now(),
+  );
+  run("INSERT INTO streaks(user_id, current, longest, last_active, xp) VALUES(?,?,?,?,?)", OWNER_USER_ID, 0, 0, null, 0);
 }
 
 function seedFlags() {

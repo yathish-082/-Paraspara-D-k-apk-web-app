@@ -19,7 +19,7 @@ type SettingsPayload = {
     name: string;
     email: string | null;
     phone: string | null;
-    role: "student" | "admin";
+    role: "student" | "admin" | "owner";
     language: string;
     plan: "free" | "pro";
     guest: boolean;
@@ -235,13 +235,13 @@ function Profile() {
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   <Pill tone={plan === "pro" ? "accent" : "neutral"}>{plan === "pro" ? "Pro" : "Free"}</Pill>
                   {u.guest ? <Pill tone="warn">Guest — 1 quiz</Pill> : null}
-                  {u.role === "admin" ? <Pill tone="brand">Admin</Pill> : null}
+                  {u.role === "owner" ? <Pill tone="accent">Owner</Pill> : u.role === "admin" ? <Pill tone="brand">Admin</Pill> : null}
                   <span className="text-[0.6875rem] text-ink3">Member since {fmtDate(u.createdAt, { month: "short", year: "numeric" })}</span>
                 </div>
               </div>
               <div className="flex shrink-0 gap-1.5">
-                {u.role === "admin" ? (
-                  <Link href="/admin" className="btn-sm btn-outline"><ShieldIcon size={15} /> Admin</Link>
+                {u.role === "admin" || u.role === "owner" ? (
+                  <Link href="/admin" className="btn-sm btn-outline"><ShieldIcon size={15} /> {u.role === "owner" ? "Control" : "Admin"}</Link>
                 ) : null}
                 <button type="button" className="btn-sm btn-ghost" onClick={signOut}>
                   <LogoutIcon size={15} /> Sign out

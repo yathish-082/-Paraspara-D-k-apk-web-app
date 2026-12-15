@@ -6,12 +6,14 @@ import { all, get, now, parseJson, run, today, uid } from "./db";
 export const SESSION_COOKIE = "studyai_session";
 const SESSION_DAYS = Number(process.env.SESSION_DAYS ?? 30);
 
+export type Role = "student" | "admin" | "owner";
+
 export type User = {
   id: string;
   name: string;
   email: string | null;
   phone: string | null;
-  role: "student" | "admin";
+  role: Role;
   language: string;
   plan: "free" | "pro";
   is_guest: number;

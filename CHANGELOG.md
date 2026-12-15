@@ -4,6 +4,25 @@ All notable changes to the StudyAI web app and the **Paraspara Dīkṣā** APK.
 Newest first. The app version shown in `package.json` and the APK version
 (`scripts/build-apk.ps1`) are kept in step.
 
+## 1.1.0 — 2026-12-15
+
+Owner-level control.
+
+**New**
+- `owner` role: a superset of admin, with the People & access panel.
+- Owner account (seeded idempotently, no reseed needed): `nanduriyathiswar8246@gmail.com`.
+  Credentials can be changed without code via `OWNER_EMAIL` / `OWNER_PASSWORD`.
+- Admin panel gains a **People** tab: search every account, edit name/email/plan/role,
+  add accounts, reset passwords (signs out their sessions), delete accounts.
+- Server guards: only the owner can manage people, the last owner cannot be demoted,
+  owner accounts cannot be deleted, and you cannot delete your own account.
+- `npm run db` SQL console (`scripts/db.mjs`) to query and edit the local SQLite file
+  from the terminal, with `.tables` and `.schema` helpers.
+
+**Changed**
+- `requireAdmin` now accepts owner as well as admin.
+- Admin/Control link is shown to both admin and owner accounts.
+
 ## 1.0.0 — 2026-12-15
 
 First public snapshot of the complete build.

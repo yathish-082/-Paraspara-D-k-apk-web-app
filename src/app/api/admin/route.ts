@@ -1,6 +1,7 @@
-/** Admin: overview, PYQ import and the review queue. */
-import { api, badRequest, requireAdmin, withUser } from "@/lib/api";
+/** Admin: overview, PYQ import, the review queue, and owner-level people control. */
+import { api, badRequest, requireAdmin, requireOwner, withUser } from "@/lib/api";
 import { all, get, now, run, toJson, uid, setFlag, getFlag, today, addDaysDate } from "@/lib/db";
+import { hashPassword } from "@/lib/auth";
 import { EXAMS, examById, paperDef } from "@/lib/exams";
 
 export const dynamic = "force-dynamic";
@@ -55,7 +56,23 @@ export async function GET() {
         addDaysDate(today(), -7),
       );
 
+      const isOwner = user.role === "owner";
+      const people = isOwner
+        ? all<any>(
+            `SELECT u.id, u.name, u.email, u.phone, u.role, u.plan, u.is_guest, u.created_at,
+                    (SELECT COUNT(*) FROM attempts a WHERE a.user_id=u.id AND a.status='submitted') AS attempts,
+                    (SELECT COUNT(*) FROM materials m WHERE m.user_id=u.id) AS materials,
+                    (SELECT COUNT(*) FROM sessions s WHERE s.user_id=u.id AND s.expires_at > ?) AS sessions
+             FROM users u
+             ORDER BY CASE u.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, u.created_at DESC`,
+            now(),
+          ).map((p) => ({ ...p, is_guest: Boolean(p.is_guest) }))
+        : [];
+
       return {
+        owner: isOwner,
+        me: { id: user.id, role: user.role },
+        people,
         totals,
         reviewQueue: reviewQueue.map((q) => ({ ...q, options: safeArr(q.options), isPyq: Boolean(q.is_pyq), published: Boolean(q.published) })),
         reports,
@@ -168,6 +185,90 @@ export async function POST(req: Request) {
           id,
         );
         return { id, saved: true };
+      }
+
+      /* ----------------------- owner: people & access ----------------------- */
+
+      if (action === "save-user") {
+        requireOwner(user);
+        const id = String(body.id ?? "");
+        const target = get<any>("SELECT * FROM users WHERE id=?", id);
+        if (!target) throw badRequest("That account was not found.");
+
+        const name = String(body.name ?? target.name).trim().slice(0, 80) || target.name;
+        const email = body.email === undefined ? target.email : String(body.email ?? "").trim().toLowerCase() || null;
+        const plan = body.plan === undefined ? target.plan : body.plan === "pro" ? "pro" : "free";
+        const role = body.role === undefined ? target.role : String(body.role);
+        if (!["student", "admin", "owner"].includes(role)) throw badRequest("Choose student, admin or owner.");
+        if (email !== null && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw badRequest("Enter a valid email address.");
+        if (email && get<{ id: string }>("SELECT id FROM users WHERE lower(email)=? AND id<>?", email, id)) {
+          throw badRequest("Another account already uses that email.");
+        }
+        if (target.role === "owner" && role !== "owner") {
+          const owners = get<{ n: number }>("SELECT COUNT(*) AS n FROM users WHERE role='owner'")?.n ?? 0;
+          if (owners <= 1) throw badRequest("This is the only owner account. Promote another owner before changing it.");
+        }
+        run("UPDATE users SET name=?, email=?, plan=?, role=? WHERE id=?", name, email, plan, role, id);
+        return { id, updated: true, message: `${name} updated${role !== target.role ? ` · role ${role}` : ""}.` };
+      }
+
+      if (action === "create-user") {
+        requireOwner(user);
+        const name = String(body.name ?? "").trim().slice(0, 80) || "New account";
+        const email = String(body.email ?? "").trim().toLowerCase();
+        const password = String(body.password ?? "");
+        const role = ["student", "admin", "owner"].includes(String(body.role)) ? String(body.role) : "student";
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw badRequest("Enter a valid email address.");
+        if (password.length < 8) throw badRequest("Use at least 8 characters for the password.");
+        if (get<{ id: string }>("SELECT id FROM users WHERE lower(email)=?", email)) throw badRequest("An account with this email already exists.");
+        const id = uid("usr");
+        run(
+          `INSERT INTO users(id, name, email, phone, password_hash, role, language, plan, is_guest, onboarded, settings, mentor_token, created_at)
+           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          id,
+          name,
+          email,
+          null,
+          hashPassword(password),
+          role,
+          "en",
+          "free",
+          0,
+          1,
+          "{}",
+          null,
+          now(),
+        );
+        run("INSERT INTO streaks(user_id, current, longest, last_active, xp) VALUES(?,?,?,?,?)", id, 0, 0, null, 0);
+        return { id, created: true, message: `${name} created as ${role}. They can sign in with ${email}.` };
+      }
+
+      if (action === "reset-password") {
+        requireOwner(user);
+        const id = String(body.id ?? "");
+        const password = String(body.password ?? "");
+        if (password.length < 8) throw badRequest("Use at least 8 characters for the password.");
+        const target = get<any>("SELECT * FROM users WHERE id=?", id);
+        if (!target) throw badRequest("That account was not found.");
+        run("UPDATE users SET password_hash=? WHERE id=?", hashPassword(password), id);
+        // Sign the account out everywhere so the new password is the only way back in.
+        run("DELETE FROM sessions WHERE user_id=?", id);
+        return { id, reset: true, message: `Password changed for ${target.name}. Their old sessions were signed out.` };
+      }
+
+      if (action === "delete-user") {
+        requireOwner(user);
+        const id = String(body.id ?? "");
+        if (id === user.id) throw badRequest("You cannot delete the account you are signed in with.");
+        const target = get<any>("SELECT * FROM users WHERE id=?", id);
+        if (!target) throw badRequest("That account was not found.");
+        if (target.role === "owner") throw badRequest("Owner accounts cannot be deleted. Change the role first.");
+        try {
+          run("DELETE FROM users WHERE id=?", id);
+        } catch {
+          throw badRequest("This account still owns records that block deletion. Change its role or keep it instead.");
+        }
+        return { id, deleted: true, message: `${target.name} deleted.` };
       }
 
       throw badRequest("Unknown admin action.");

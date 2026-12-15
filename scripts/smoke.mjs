@@ -99,6 +99,32 @@ await check("eerakshi materials", "GET", "/api/materials");
 await check("login admin", "POST", "/api/auth/login", { email: "admin@studyai.app", password: "admin1234" });
 await check("GET /api/admin", "GET", "/api/admin");
 
+// --- owner: total control -----------------------------------------------------
+await check("login owner", "POST", "/api/auth/login", { email: "nanduriyathiswar8246@gmail.com", password: "Yathish@123E" });
+const ownerPanel = await call("GET", "/api/admin");
+if (ownerPanel.json?.owner === true && Array.isArray(ownerPanel.json?.people) && ownerPanel.json.people.length > 0) {
+  pass++;
+  console.log(`ok   owner panel (${ownerPanel.json.people.length} people)`);
+} else {
+  fail++;
+  problems.push(`owner panel -> owner=${ownerPanel.json?.owner} people=${ownerPanel.json?.people?.length}`);
+  console.log("FAIL owner panel");
+}
+const tempEmail = `smoke.temp.${Date.now()}@studyai.app`;
+const created = await check("owner creates account", "POST", "/api/admin", {
+  action: "create-user", name: "Smoke Temp", email: tempEmail, password: "smoketest123", role: "student",
+});
+const tempId = created?.json?.id;
+if (tempId) {
+  await check("owner edits account", "POST", "/api/admin", { action: "save-user", id: tempId, name: "Smoke Temp 2", role: "admin", plan: "pro" });
+  await check("owner resets password", "POST", "/api/admin", { action: "reset-password", id: tempId, password: "newpass1234" });
+  await check("owner deletes account", "POST", "/api/admin", { action: "delete-user", id: tempId });
+  await check("deleted account is gone", "POST", "/api/admin", { action: "save-user", id: tempId, name: "x" }, 400);
+} else {
+  fail++;
+  problems.push("owner create-account did not return an id");
+}
+
 // --- logged-out guard ---------------------------------------------------------
 await check("logout", "POST", "/api/auth/logout");
 await check("dashboard blocked when logged out", "GET", "/api/dashboard", undefined, 401);

@@ -134,9 +134,9 @@ export function AppShell({
                 </Link>
               );
             })}
-            {me?.user.role === "admin" ? (
+            {me?.user.role === "admin" || me?.user.role === "owner" ? (
               <Link href="/admin" className={cn("sidebar-link", isActive(pathname, "/admin") && "sidebar-link-active")}>
-                <ShieldIcon size={19} /> Admin
+                <ShieldIcon size={19} /> {me.user.role === "owner" ? "Control" : "Admin"}
               </Link>
             ) : null}
           </nav>
@@ -312,9 +312,9 @@ export function AppShell({
           <Link href="/offline" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-3 py-3 text-sm font-semibold">
             <OfflineIcon size={18} /> Offline
           </Link>
-          {me?.user.role === "admin" ? (
+          {me?.user.role === "admin" || me?.user.role === "owner" ? (
             <Link href="/admin" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-3 py-3 text-sm font-semibold">
-              <ShieldIcon size={18} /> Admin
+              <ShieldIcon size={18} /> {me.user.role === "owner" ? "Control" : "Admin"}
             </Link>
           ) : null}
         </nav>

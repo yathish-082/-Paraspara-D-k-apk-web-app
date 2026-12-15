@@ -30,6 +30,9 @@ type ReportRow = {
 };
 
 type AdminPayload = {
+  owner: boolean;
+  me: { id: string; role: string };
+  people: Person[];
   totals: Totals;
   reviewQueue: ReviewRow[];
   reports: ReportRow[];
@@ -39,6 +42,12 @@ type AdminPayload = {
   activity: { d: string; attempts: number; accuracy: number | null }[];
   payments: string;
   note: string;
+};
+
+type Person = {
+  id: string; name: string; email: string | null; phone: string | null;
+  role: "student" | "admin" | "owner"; plan: string; is_guest: boolean; created_at: string;
+  attempts: number; materials: number; sessions: number;
 };
 
 export default function AdminPage() {
@@ -55,7 +64,7 @@ function Admin() {
   const [busy, setBusy] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [edit, setEdit] = useState<ReviewRow | null>(null);
-  const [tab, setTab] = useState<"queue" | "import" | "reports" | "flags">("queue");
+  const [tab, setTab] = useState<"queue" | "import" | "reports" | "flags" | "people">("queue");
 
   if (data.loading) return <PageSkeleton />;
   if (data.error) {
@@ -111,9 +120,11 @@ function Admin() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight">Admin · content health</h1>
+          <h1 className="font-display text-2xl font-bold tracking-tight">{d.owner ? "Control centre" : "Admin · content health"}</h1>
           <p className="mt-0.5 text-sm text-ink2">
-            Import official papers, clear the review queue, resolve reports and flip controlled flags.
+            {d.owner
+              ? "Total control: people, roles, question bank, reports and every feature flag."
+              : "Import official papers, clear the review queue, resolve reports and flip controlled flags."}
           </p>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -146,12 +157,15 @@ function Admin() {
           ["import", "Import PYQ"],
           ["reports", `Reports (${d.reports.length})`],
           ["flags", "Flags & activity"],
+          ...(d.owner ? [["people", `People (${d.people.length})`]] : []),
         ] as [typeof tab, string][]).map(([id, label]) => (
           <button key={id} type="button" className={cn("tab", tab === id && "tab-active")} onClick={() => setTab(id)} aria-selected={tab === id} role="tab">
             {label}
           </button>
         ))}
       </div>
+
+      {tab === "people" && d.owner ? <PeoplePanel d={d} call={call} busy={busy} /> : null}
 
       {tab === "queue" ? (
         <div className="space-y-3">
@@ -354,6 +368,242 @@ function Admin() {
         busy={busy === "save"}
       />
     </div>
+  );
+}
+
+/* ------------------------- owner: people & access ------------------------- */
+
+function PeoplePanel({
+  d,
+  call,
+  busy,
+}: {
+  d: AdminPayload;
+  call: (key: string, body: Record<string, unknown>, success: string) => Promise<void>;
+  busy: string | null;
+}) {
+  const [query, setQuery] = useState("");
+  const [sheet, setSheet] = useState<{ mode: "edit" | "create" | "password"; person?: Person } | null>(null);
+
+  const people = d.people.filter((p) => {
+    const q = query.trim().toLowerCase();
+    if (!q) return true;
+    return [p.name, p.email ?? "", p.role, p.plan].some((v) => v.toLowerCase().includes(q));
+  });
+
+  const owners = d.people.filter((p) => p.role === "owner").length;
+
+  const remove = (p: Person) => {
+    if (!window.confirm(`Delete ${p.name}? Their sessions, attempts, notes and cards are removed with the account.`)) return;
+    void call("person-delete", { action: "delete-user", id: p.id }, `${p.name} deleted.`);
+  };
+
+  return (
+    <div className="space-y-3">
+      <Card className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="font-display text-base font-bold">People & access</h2>
+          <p className="text-xs text-ink3">
+            Every account on this server. You can edit anyone, add accounts, change roles, reset passwords and delete.
+            {" "}{owners} owner{owners === 1 ? "" : "s"}.
+          </p>
+        </div>
+        <button type="button" className="btn-sm btn-primary" onClick={() => setSheet({ mode: "create" })}>
+          + Add account
+        </button>
+      </Card>
+
+      <input
+        className="input"
+        placeholder="Search by name, email, role or plan…"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        aria-label="Search people"
+      />
+
+      {!people.length ? (
+        <EmptyState
+          icon={<ShieldIcon size={24} />}
+          title="No account matches"
+          body="Clear the search to see everyone, or add a new account."
+          action={{ label: "Clear search", onClick: () => setQuery("") }}
+        />
+      ) : (
+        people.map((p) => (
+          <Card key={p.id} className="space-y-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-soft text-xs font-bold text-brand">
+                {initials(p.name)}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold">
+                  {p.name} {p.id === d.me.id ? <span className="text-[0.625rem] font-normal text-ink3">(you)</span> : null}
+                </p>
+                <p className="truncate text-xs text-ink3">{p.email ?? (p.phone ? `+91 ${p.phone}` : "No email or phone")}</p>
+              </div>
+              {p.role === "owner" ? <Pill tone="accent">Owner</Pill> : p.role === "admin" ? <Pill tone="brand">Admin</Pill> : <Pill tone="neutral">Student</Pill>}
+              <Pill tone={p.plan === "pro" ? "good" : "neutral"}>{p.plan}</Pill>
+              {p.is_guest ? <Pill tone="warn">Guest</Pill> : null}
+            </div>
+            <div className="flex flex-wrap gap-x-3 gap-y-1 text-[0.625rem] text-ink3">
+              <span>{p.attempts} attempts</span>
+              <span>{p.materials} materials</span>
+              <span>{p.sessions} active sessions</span>
+              <span>joined {fmtDate(p.created_at)}</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5 border-t border-line pt-2">
+              <button type="button" className="btn-xs btn-outline" onClick={() => setSheet({ mode: "edit", person: p })}>
+                <EditIcon size={12} /> Edit
+              </button>
+              <button type="button" className="btn-xs btn-outline" onClick={() => setSheet({ mode: "password", person: p })}>
+                <ShieldIcon size={12} /> Password
+              </button>
+              <button
+                type="button"
+                className="btn-xs btn-ghost text-bad disabled:opacity-40"
+                disabled={p.role === "owner" || p.id === d.me.id || busy !== null}
+                onClick={() => remove(p)}
+                title={p.role === "owner" ? "Change the role before deleting an owner" : undefined}
+              >
+                <TrashIcon size={12} /> Delete
+              </button>
+            </div>
+          </Card>
+        ))
+      )}
+
+      <PersonSheet
+        sheet={sheet}
+        onClose={() => setSheet(null)}
+        onSave={async (body, success) => {
+          await call(`person-${String(body.action)}`, body, success);
+          setSheet(null);
+        }}
+        busy={busy !== null}
+      />
+    </div>
+  );
+}
+
+function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() ?? "")
+    .join("") || "?";
+}
+
+function PersonSheet({
+  sheet,
+  onClose,
+  onSave,
+  busy,
+}: {
+  sheet: { mode: "edit" | "create" | "password"; person?: Person } | null;
+  onClose: () => void;
+  onSave: (body: Record<string, unknown>, success: string) => Promise<void>;
+  busy: boolean;
+}) {
+  const person = sheet?.person;
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [plan, setPlan] = useState("free");
+  const [role, setRole] = useState("student");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!sheet) return;
+    setName(person?.name ?? "");
+    setEmail(person?.email ?? "");
+    setPlan(person?.plan ?? "free");
+    setRole(person?.role ?? "student");
+    setPassword("");
+    setError("");
+  }, [sheet, person]);
+
+  const mode = sheet?.mode ?? "edit";
+  const title = mode === "create" ? "Add an account" : mode === "password" ? `Password · ${person?.name ?? ""}` : `Edit · ${person?.name ?? ""}`;
+
+  const submit = async () => {
+    setError("");
+    if (mode === "password") {
+      if (password.length < 8) { setError("Use at least 8 characters."); return; }
+      await onSave({ action: "reset-password", id: person?.id, password }, "Password changed.");
+      return;
+    }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) { setError("Enter a valid email address."); return; }
+    if (mode === "create" && password.length < 8) { setError("Use at least 8 characters for the password."); return; }
+    if (mode === "create") {
+      await onSave({ action: "create-user", name: name.trim(), email: email.trim(), password, role }, "Account created.");
+    } else {
+      await onSave({ action: "save-user", id: person?.id, name: name.trim(), email: email.trim(), plan, role }, "Account updated.");
+    }
+  };
+
+  return (
+    <Sheet
+      open={Boolean(sheet)}
+      onClose={onClose}
+      title={title}
+      footer={
+        <>
+          <button type="button" className="btn-ghost" onClick={onClose} disabled={busy}>Cancel</button>
+          <button type="button" className="btn-primary" disabled={busy} onClick={submit}>
+            {busy ? "Saving…" : mode === "create" ? "Create account" : mode === "password" ? "Change password" : "Save changes"}
+          </button>
+        </>
+      }
+    >
+      {error ? <ErrorNote message={error} /> : null}
+      {mode === "password" ? (
+        <>
+          <p className="text-sm text-ink2">
+            Set a new password for <b>{person?.name}</b>. Every session they have open is signed out immediately.
+          </p>
+          <Field label="New password" hint="At least 8 characters." htmlFor="person-password">
+            <input id="person-password" type="password" className="input" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
+          </Field>
+        </>
+      ) : (
+        <>
+          <Field label="Name" htmlFor="person-name">
+            <input id="person-name" className="input" value={name} onChange={(e) => setName(e.target.value)} />
+          </Field>
+          <Field label="Email" htmlFor="person-email">
+            <input id="person-email" type="email" className="input" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" />
+          </Field>
+          {mode === "create" ? (
+            <Field label="Password" hint="At least 8 characters." htmlFor="person-new-password">
+              <input id="person-new-password" type="password" className="input" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
+            </Field>
+          ) : null}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Role" hint="Owner has total control." htmlFor="person-role">
+              <select id="person-role" className="input" value={role} onChange={(e) => setRole(e.target.value)}>
+                <option value="student">Student</option>
+                <option value="admin">Admin (content)</option>
+                <option value="owner">Owner (everything)</option>
+              </select>
+            </Field>
+            {mode === "edit" ? (
+              <Field label="Plan" htmlFor="person-plan">
+                <select id="person-plan" className="input" value={plan} onChange={(e) => setPlan(e.target.value)}>
+                  <option value="free">Free</option>
+                  <option value="pro">Pro</option>
+                </select>
+              </Field>
+            ) : null}
+          </div>
+          {mode === "edit" && person?.role === "owner" && role !== "owner" ? (
+            <p className="rounded-lg bg-warn-soft px-2.5 py-2 text-[0.6875rem] leading-5 text-warn">
+              This account is an owner. Removing the last owner is refused by the server.
+            </p>
+          ) : null}
+        </>
+      )}
+    </Sheet>
   );
 }
 

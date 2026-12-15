@@ -91,7 +91,7 @@ export type Me = {
     name: string;
     email: string | null;
     phone: string | null;
-    role: "student" | "admin";
+    role: "student" | "admin" | "owner";
     language: string;
     plan: "free" | "pro";
     guest: boolean;

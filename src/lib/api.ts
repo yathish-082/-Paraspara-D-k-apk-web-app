@@ -109,5 +109,10 @@ export function userFlag(user: User, key: string, fallback = false): boolean {
 }
 
 export function requireAdmin(user: User) {
-  if (user.role !== "admin") throw forbidden("Admin access only. Use the admin demo account from the profile screen.");
+  if (user.role !== "admin" && user.role !== "owner") throw forbidden("Admin access only. Use the admin demo account from the profile screen.");
+}
+
+/** The owner is the single account with total control (people, roles, content, flags). */
+export function requireOwner(user: User) {
+  if (user.role !== "owner") throw forbidden("Only the owner account can manage people and access.");
 }
