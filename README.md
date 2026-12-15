@@ -216,6 +216,18 @@ npm run push -- "feat: what changed"
 message and pushes `main`. Ignored on purpose: `node_modules`, `.next`, `.data`
 (the local SQLite database and uploads), `.env*` secrets, keystores and Android
 build intermediates. The signed APK, emblem art, docs and all source are tracked.
+
+Every commit can also be pushed automatically. Install the tracked hook once per
+clone:
+
+```powershell
+npm run hooks
+```
+
+After that a `post-commit` hook pushes `main` to `origin` after each commit, so
+GitHub never lags behind this laptop. If a push fails (offline, expired
+credentials) the commit still succeeds — re-run `npm run push -- "message"` when
+you are back online.
 Record every release in `CHANGELOG.md` and bump the version in `package.json`
 and `scripts/build-apk.ps1` together.
 

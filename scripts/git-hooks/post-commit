@@ -1,0 +1,25 @@
+#!/bin/sh
+# Auto-push every commit to origin so GitHub never lags behind this laptop.
+# Installed by scripts/install-hooks.ps1. Failures (offline, no credentials)
+# are reported but never block the commit itself.
+
+branch=$(git rev-parse --abbrev-ref HEAD)
+
+# Never auto-push detached HEAD or a branch with no upstream configured.
+if [ "$branch" = "HEAD" ]; then
+  exit 0
+fi
+
+if ! git rev-parse --abbrev-ref --symbolic-full-name "@{u}" >/dev/null 2>&1; then
+  echo "[post-commit] $branch has no upstream; skipping auto-push."
+  exit 0
+fi
+
+echo "[post-commit] pushing $branch to origin..."
+if GIT_TERMINAL_PROMPT=0 git push origin "$branch" >/dev/null 2>&1; then
+  echo "[post-commit] pushed $branch -> $(git rev-parse --short HEAD)"
+else
+  echo "[post-commit] push failed (offline or credentials). Run: npm run push -- \"message\""
+fi
+
+exit 0
