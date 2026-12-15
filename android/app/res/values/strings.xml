@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Paraspara Dīkṣā</string>
+    <string name="server_title">Connect to StudyAI</string>
+    <string name="server_hint">The app talks to your StudyAI server. On the Android emulator use 10.0.2.2, on a phone use the computer\'s Wi-Fi address.</string>
+    <string name="retry">Retry</string>
+    <string name="open_browser">Open in browser</string>
+    <string name="offline_title">Server not reachable</string>
+</resources>

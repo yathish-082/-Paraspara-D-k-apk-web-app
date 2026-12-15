@@ -1,0 +1,26 @@
+# dependencies and build output
+node_modules
+.next
+out
+tsconfig.tsbuildinfo
+next-env.d.ts
+
+# local data: SQLite database, uploads, exports (regenerated on first run)
+.data
+
+# environment / secrets
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+
+# Android build intermediates (the signed APK is kept on purpose)
+android/build
+android/dist
+android/.gradle
+
+# logs and OS noise
+*.log
+.DS_Store
+Thumbs.db

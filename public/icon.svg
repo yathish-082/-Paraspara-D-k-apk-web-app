@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="StudyAI">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4f46e5"/>
+      <stop offset="1" stop-color="#312e81"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#g)"/>
+  <path d="M150 340V190c0-18 15-30 32-26 38 10 74 28 74 28s36-18 74-28c17-4 32 8 32 26v150c0 12-9 21-21 21-30 0-62 8-85 23-9 6-21 6-30 0-23-15-55-23-85-23-12 0-21-9-21-21Z" fill="#ffffff" opacity=".96"/>
+  <path d="M256 200v164" stroke="#c7d2fe" stroke-width="10" stroke-linecap="round"/>
+  <path d="M332 150l12 28 28 12-28 12-12 28-12-28-28-12 28-12z" fill="#fbbf24"/>
+</svg>
