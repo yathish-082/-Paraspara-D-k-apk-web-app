@@ -4,6 +4,22 @@ All notable changes to the StudyAI web app and the **Paraspara Dīkṣā** APK.
 Newest first. The app version shown in `package.json` and the APK version
 (`scripts/build-apk.ps1`) are kept in step.
 
+## 1.3.0 — 2026-12-15
+
+Native app features in the APK shell (v1.3.0, version code 6).
+
+**Added**
+- **Offline caching** — when a page fails to load, the shell retries the copy WebView
+  already cached before showing the retry screen; cache-first mode when offline.
+- **Read aloud** — text-to-speech for notes: a native "Read aloud" pill reads the
+  visible page through Android TTS, and toggles to "Stop reading".
+- **Share** — native share sheet for the current page (title + URL).
+- **App lock** — fingerprint/face/PIN lock when the app reopens after 30 seconds
+  (Android 10+ with a secure lock screen), with a toggle in Profile → Android app.
+- JS bridge additions: `speak`, `stopSpeak`, `share`, `isAppLockEnabled`,
+  `canAppLock`, `setAppLock`.
+- APK mirrors refreshed on Gofile (`https://gofile.io/d/ox1aDqEH`).
+
 ## 1.2.0 — 2026-12-15
 
 Rebrand + new home for the APK/web app. (The APK shell itself is unchanged at 1.1.2.)

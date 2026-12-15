@@ -82,6 +82,17 @@ function Profile() {
   const [savingPrefs, setSavingPrefs] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
   const [mentorBusy, setMentorBusy] = useState(false);
+  const [native, setNative] = useState<{ lock: boolean; canLock: boolean } | null>(null);
+
+  useEffect(() => {
+    const n = (window as any).ParasparaNative;
+    if (!n?.isAppLockEnabled) return;
+    try {
+      setNative({ lock: Boolean(n.isAppLockEnabled()), canLock: Boolean(n.canAppLock()) });
+    } catch {
+      /* older shell without the lock API */
+    }
+  }, []);
 
   useEffect(() => {
     if (settings.data && !prefs) {
@@ -391,6 +402,53 @@ function Profile() {
               </button>
             </div>
           </Card>
+
+          {native ? (
+            <Card>
+              <h2 className="font-display text-base font-bold">Android app</h2>
+              <p className="text-xs text-ink3">These controls live in the APK shell on this phone.</p>
+              <div className="mt-3 divide-y divide-line rounded-xl border border-line">
+                <div className="flex items-center justify-between gap-3 px-3 py-2.5">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold">App lock</p>
+                    <p className="text-[0.6875rem] text-ink3">
+                      {native.canLock
+                        ? "Fingerprint, face or phone PIN when the app reopens."
+                        : "Add a fingerprint, face or PIN to this phone first."}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={native.lock}
+                    aria-label="App lock"
+                    disabled={!native.canLock}
+                    onClick={() => {
+                      const n = (window as any).ParasparaNative;
+                      n.setAppLock(!native.lock);
+                      setNative({ ...native, lock: !native.lock });
+                    }}
+                    className={cn("relative h-6 w-11 shrink-0 rounded-full transition disabled:opacity-40", native.lock ? "bg-brand" : "bg-line")}
+                  >
+                    <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all", native.lock ? "left-[22px]" : "left-0.5")} />
+                  </button>
+                </div>
+                <div className="flex items-center justify-between gap-3 px-3 py-2.5">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold">Share the app</p>
+                    <p className="text-[0.6875rem] text-ink3">Send the download link to a friend.</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-xs btn-outline shrink-0"
+                    onClick={() => (window as any).ParasparaNative.share("Paraspara Dīkṣā - study app\nhttps://yathish-ai.vercel.app/download")}
+                  >
+                    Share
+                  </button>
+                </div>
+              </div>
+            </Card>
+          ) : null}
 
           <Card>
             <div className="flex flex-wrap items-start justify-between gap-2">

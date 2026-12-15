@@ -2,13 +2,23 @@ package com.paraspara.diksha;
 
 import android.app.Activity;
 import android.app.DownloadManager;
+import android.app.KeyguardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.hardware.biometrics.BiometricManager;
+import android.hardware.biometrics.BiometricPrompt;
+import android.net.ConnectivityManager;
+import android.net.NetworkInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -34,6 +44,8 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.util.Locale;
+
 /**
  * Paraspara Dīkṣā - StudyAI on Android.
  *
@@ -47,8 +59,12 @@ public class MainActivity extends Activity {
     private static final String PREFS = "paraspara";
     private static final String KEY_URL = "server_url";
     private static final String KEY_URL_VERSION = "server_url_version";
+    private static final String KEY_LOCK = "app_lock";
     private static final int URL_VERSION = 2;
     private static final int REQ_FILE = 1001;
+    // Re-lock only after the app has been away this long (sharing or the TTS
+    // notification should not force a fingerprint every time).
+    private static final long LOCK_AFTER_MS = 30000;
 
     private static final int BG = 0xFF0B0E12;
     private static final int PANEL_BG = 0xFF151B24;
@@ -64,6 +80,14 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> pendingFiles;
     private String serverUrl;
     private boolean lastLoadFailed;
+    private boolean triedCache;
+    private TextToSpeech tts;
+    private boolean ttsReady;
+    private boolean speaking;
+    private TextView listenBtn;
+    private boolean needsUnlock;
+    private long backgroundedAt;
+    private CancellationSignal authCancel;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -80,7 +104,10 @@ public class MainActivity extends Activity {
         }
         serverUrl = prefs.getString(KEY_URL, defaultServerUrl());
 
+        needsUnlock = lockEnabled();
+
         buildUi();
+        initTts();
         load(serverUrl);
     }
 
@@ -184,6 +211,7 @@ public class MainActivity extends Activity {
                 if (lastLoadFailed) {
                     showError();
                 } else {
+                    triedCache = false;
                     errorPanel.setVisibility(View.GONE);
                     injectFlags();
                 }
@@ -191,10 +219,17 @@ public class MainActivity extends Activity {
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (request.isForMainFrame()) {
-                    lastLoadFailed = true;
-                    showError();
+                if (!request.isForMainFrame()) return;
+                // Offline caching: before giving up, try the copy WebView already stored.
+                if (!triedCache) {
+                    triedCache = true;
+                    view.getSettings().setCacheMode(WebSettings.LOAD_CACHE_ONLY);
+                    view.loadUrl(request.getUrl().toString());
+                    return;
                 }
+                lastLoadFailed = true;
+                view.getSettings().setCacheMode(cacheMode());
+                showError();
             }
         });
 
@@ -232,6 +267,8 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams progressParams = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(3), Gravity.TOP);
         root.addView(progress, progressParams);
+
+        buildControls();
 
         errorPanel = buildErrorPanel();
         errorPanel.setVisibility(View.GONE);
@@ -362,10 +399,233 @@ public class MainActivity extends Activity {
 
     private void load(String url) {
         lastLoadFailed = false;
+        triedCache = false;
+        web.getSettings().setCacheMode(cacheMode());
         errorPanel.setVisibility(View.GONE);
         progress.setVisibility(View.VISIBLE);
         progress.setProgress(0);
         web.loadUrl(url);
+    }
+
+    private int cacheMode() {
+        return hasNetwork() ? WebSettings.LOAD_DEFAULT : WebSettings.LOAD_CACHE_ELSE_NETWORK;
+    }
+
+    private boolean hasNetwork() {
+        ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm == null) return true;
+        NetworkInfo info = cm.getActiveNetworkInfo();
+        return info != null && info.isConnected();
+    }
+
+    /* ------------------------ native tools: TTS, share ------------------------ */
+
+    private void buildControls() {
+        LinearLayout controls = new LinearLayout(this);
+        controls.setOrientation(LinearLayout.VERTICAL);
+        controls.setGravity(Gravity.END);
+
+        listenBtn = pill("Read aloud");
+        listenBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                toggleReadAloud();
+            }
+        });
+        controls.addView(listenBtn);
+
+        TextView share = pill("Share");
+        share.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                shareText((web.getTitle() == null ? "Paraspara Dīkṣā" : web.getTitle())
+                        + "\n" + (web.getUrl() == null ? serverUrl : web.getUrl()));
+            }
+        });
+        controls.addView(share);
+
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM | Gravity.END);
+        lp.setMargins(0, 0, dp(14), dp(86));
+        root.addView(controls, lp);
+    }
+
+    private TextView pill(String label) {
+        TextView t = new TextView(this);
+        t.setText(label);
+        t.setTextColor(GOLD);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(16), 0, dp(16), 0);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xEE151B24);
+        bg.setCornerRadius(dp(24));
+        bg.setStroke(dp(1), 0x55D8B45A);
+        t.setBackground(bg);
+        t.setElevation(dp(3));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(48));
+        lp.topMargin = dp(8);
+        t.setLayoutParams(lp);
+        return t;
+    }
+
+    private void initTts() {
+        tts = new TextToSpeech(this, new TextToSpeech.OnInitListener() {
+            @Override
+            public void onInit(int status) {
+                if (status != TextToSpeech.SUCCESS || tts == null) return;
+                ttsReady = true;
+                tts.setLanguage(Locale.ENGLISH);
+                tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                    @Override
+                    public void onStart(String utteranceId) {
+                    }
+
+                    @Override
+                    public void onDone(String utteranceId) {
+                        runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                speaking = false;
+                                updateListen();
+                            }
+                        });
+                    }
+
+                    @Override
+                    public void onError(String utteranceId) {
+                        onDone(utteranceId);
+                    }
+                });
+            }
+        });
+    }
+
+    private void toggleReadAloud() {
+        if (speaking) {
+            stopReading();
+            return;
+        }
+        web.evaluateJavascript(
+                "(function(){var m=document.querySelector('main')||document.body;return m?m.innerText:'';})()",
+                new ValueCallback<String>() {
+                    @Override
+                    public void onReceiveValue(String value) {
+                        readAloud(unquote(value));
+                    }
+                });
+    }
+
+    private void readAloud(String text) {
+        if (tts == null || !ttsReady) {
+            Toast.makeText(this, "Text to speech is not available on this device.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String clean = text == null ? "" : text.trim();
+        if (clean.isEmpty()) {
+            Toast.makeText(this, "Nothing to read on this page.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (clean.length() > 4000) clean = clean.substring(0, 4000);
+        speaking = true;
+        updateListen();
+        tts.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "paraspara-read");
+    }
+
+    private void stopReading() {
+        if (tts != null) tts.stop();
+        speaking = false;
+        updateListen();
+    }
+
+    private void updateListen() {
+        if (listenBtn != null) listenBtn.setText(speaking ? "Stop reading" : "Read aloud");
+    }
+
+    private String unquote(String json) {
+        if (json == null || "null".equals(json)) return "";
+        try {
+            Object o = new org.json.JSONTokener(json).nextValue();
+            return o instanceof String ? (String) o : String.valueOf(o);
+        } catch (Exception e) {
+            return json.replaceAll("^\"|\"$", "");
+        }
+    }
+
+    private void shareText(String text) {
+        try {
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("text/plain");
+            send.putExtra(Intent.EXTRA_TEXT, text == null ? "" : text);
+            startActivity(Intent.createChooser(send, "Share"));
+        } catch (Exception ignored) {
+        }
+    }
+
+    /* --------------------------- biometric app lock --------------------------- */
+
+    private boolean lockEnabled() {
+        return getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_LOCK, true);
+    }
+
+    private boolean canLock() {
+        if (Build.VERSION.SDK_INT < 29) return false;
+        KeyguardManager km = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+        if (km == null || !km.isDeviceSecure()) return false;
+        if (Build.VERSION.SDK_INT >= 30) {
+            BiometricManager bm = getSystemService(BiometricManager.class);
+            return bm != null && bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK
+                    | BiometricManager.Authenticators.DEVICE_CREDENTIAL) == BiometricManager.BIOMETRIC_SUCCESS;
+        }
+        return true;
+    }
+
+    private void promptUnlock() {
+        if (authCancel != null) return;
+        BiometricPrompt.Builder builder = new BiometricPrompt.Builder(this)
+                .setTitle("Unlock Paraspara Dīkṣā")
+                .setSubtitle("Use your fingerprint, face or phone PIN");
+        if (Build.VERSION.SDK_INT >= 30) {
+            builder.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK
+                    | BiometricManager.Authenticators.DEVICE_CREDENTIAL);
+        } else {
+            builder.setDeviceCredentialAllowed(true);
+        }
+        authCancel = new CancellationSignal();
+        builder.build().authenticate(authCancel, getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
+            @Override
+            public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                authCancel = null;
+                needsUnlock = false;
+            }
+
+            @Override
+            public void onAuthenticationError(int code, CharSequence message) {
+                authCancel = null;
+                // Cancelling means leaving the app rather than exposing the page behind the prompt.
+                moveTaskToBack(true);
+            }
+        });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (needsUnlock && lockEnabled() && canLock() && authCancel == null
+                && (backgroundedAt == 0 || System.currentTimeMillis() - backgroundedAt > LOCK_AFTER_MS)) {
+            needsUnlock = false;
+            promptUnlock();
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        backgroundedAt = System.currentTimeMillis();
+        if (lockEnabled()) needsUnlock = true;
     }
 
     private void showError() {
@@ -428,6 +688,15 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (authCancel != null) {
+            authCancel.cancel();
+            authCancel = null;
+        }
+        if (tts != null) {
+            tts.stop();
+            tts.shutdown();
+            tts = null;
+        }
         if (web != null) {
             web.destroy();
         }
@@ -456,6 +725,51 @@ public class MainActivity extends Activity {
         public String sm2(double ease, double interval, int reps, int rating) {
             double[] out = NativeCore.safeSm2(ease, interval, reps, rating);
             return "{\"ease\":" + out[0] + ",\"interval\":" + out[1] + ",\"reps\":" + (int) out[2] + "}";
+        }
+
+        @JavascriptInterface
+        public boolean isAppLockEnabled() {
+            return lockEnabled();
+        }
+
+        @JavascriptInterface
+        public boolean canAppLock() {
+            return canLock();
+        }
+
+        @JavascriptInterface
+        public void setAppLock(boolean enabled) {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_LOCK, enabled).apply();
+        }
+
+        @JavascriptInterface
+        public void speak(String text) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    readAloud(text);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void stopSpeak() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    stopReading();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void share(String text) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    shareText(text);
+                }
+            });
         }
     }
 }
