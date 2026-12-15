@@ -129,6 +129,12 @@ reduced motion, low-data mode), icons/charts hand-built in SVG.
 
 **Built artefact:** `Paraspara-Diksha-debug.apk` (≈250 KB, signed, v2/v3).
 
+**Install on a phone:** open `/download` in the running web app (or the deployed
+URL) and tap Download APK. The same file is mirrored at
+`https://raw.githubusercontent.com/yathish-082/-Paraspara-D-k-apk-web-app/main/Paraspara-Diksha-debug.apk`.
+Allow installs from the browser, install, then enter the StudyAI server address
+once inside the app.
+
 | Property | Value |
 |---|---|
 | Package | `com.paraspara.diksha` |
@@ -261,6 +267,8 @@ and `scripts/build-apk.ps1` together.
 
 ## Docs
 
+- `docs/DEPLOY.md` — Vercel deployment, the APK download link, and the database
+  caveat (Vercel has no persistent disk)
 - `docs/ANALYSIS.md` — personas, journey, drop-offs, pain points, competitor
   gaps, success metrics
 - `docs/WIREFRAMES.md` — wireframes and states for the dashboard, quiz player,

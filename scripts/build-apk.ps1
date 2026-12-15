@@ -175,6 +175,12 @@ Write-Host ""
 
 # ------------------------------------------------------------------ publish
 Copy-Item $final (Join-Path $root "Paraspara-Diksha-debug.apk") -Force
+
+# Keep the APK downloadable from the web app itself (/download).
+$publicDir = Join-Path $root "public"
+New-Item -ItemType Directory -Force -Path $publicDir | Out-Null
+Copy-Item $final (Join-Path $publicDir "Paraspara-Diksha.apk") -Force
+
 $size = [Math]::Round((Get-Item $final).Length / 1KB, 1)
 $sha = (Get-FileHash $final -Algorithm SHA256).Hash.Substring(0, 16)
 

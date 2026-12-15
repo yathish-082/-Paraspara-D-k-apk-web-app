@@ -10,7 +10,10 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 
-export const DATA_DIR = path.resolve(process.cwd(), process.env.STUDYAI_DATA_DIR || ".data");
+// Vercel's filesystem is read-only except /tmp, so a Vercel deploy defaults to
+// /tmp (ephemeral). For persistent data set STUDYAI_DB_PATH/STUDYAI_DATA_DIR to
+// a writable location, or deploy somewhere with a disk - see docs/DEPLOY.md.
+export const DATA_DIR = path.resolve(process.cwd(), process.env.STUDYAI_DATA_DIR || (process.env.VERCEL ? "/tmp/studyai" : ".data"));
 export const DB_PATH = path.resolve(
   process.cwd(),
   process.env.STUDYAI_DB_PATH || path.join(DATA_DIR, "studyai.db"),

@@ -18,6 +18,10 @@ Owner-level control.
   owner accounts cannot be deleted, and you cannot delete your own account.
 - `npm run db` SQL console (`scripts/db.mjs`) to query and edit the local SQLite file
   from the terminal, with `.tables` and `.schema` helpers.
+- `/download` page (public) that serves the signed APK at `/Paraspara-Diksha.apk`,
+  with install steps and a GitHub mirror; `npm run apk` keeps the copy fresh.
+- `vercel.json` and `docs/DEPLOY.md` for deploying the web app to Vercel
+  (`yathish-ai.vercel.app`), including the SQLite persistence caveat.
 
 **Changed**
 - `requireAdmin` now accepts owner as well as admin.

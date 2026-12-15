@@ -51,11 +51,12 @@ async function check(name, method, path, body, expect = 200) {
 }
 
 // --- pages render server-side -------------------------------------------------
-for (const page of ["/", "/signin", "/home", "/library", "/practice", "/mocks", "/planner", "/progress",
+for (const page of ["/", "/signin", "/download", "/home", "/library", "/practice", "/mocks", "/planner", "/progress",
   "/profile", "/admin", "/current-affairs", "/syllabus", "/answer-writing", "/community", "/offline", "/engine",
   "/mentor/arjun-progress-7f3k", "/mentor/eerakshi-progress-9k2p"]) {
   await check(`page ${page}`, "GET", page);
 }
+await check("apk file served", "HEAD", "/Paraspara-Diksha.apk");
 
 // --- auth ---------------------------------------------------------------------
 const login = await check("login demo", "POST", "/api/auth/login", { email: "demo@studyai.app", password: "demo1234" });
