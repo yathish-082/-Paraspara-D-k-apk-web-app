@@ -4,6 +4,18 @@ All notable changes to the StudyAI web app and the **Paraspara Dīkṣā** APK.
 Newest first. The app version shown in `package.json` and the APK version
 (`scripts/build-apk.ps1`) are kept in step.
 
+## 1.5.0 — 2026-12-15
+
+Navy + white identity, more dynamic UI.
+
+**Changed**
+- Web app palette is now navy blue and white (light and dark themes), with a
+  cobalt accent and the same AA contrast.
+- APK shell matches: navy window, bars and panels, white text and accents.
+- Home hero is a navy gradient with layered shapes and an entrance animation;
+  subject cards use per-subject colour gradients; the accuracy card pairs the
+  sparkline with a progress ring.
+
 ## 1.4.0 — 2026-12-15
 
 Permanent database.

@@ -11,7 +11,7 @@ export const metadata = {
 
 const APK = "/Paraspara-Diksha.apk";
 const GITHUB_APK = "https://raw.githubusercontent.com/yathish-082/-Paraspara-D-k-apk-web-app/main/Paraspara-Diksha-debug.apk";
-const GOFILE_APK = "https://gofile.io/d/DMJwOMMI";
+const GOFILE_APK = "https://gofile.io/d/90Kpp8FN";
 
 function apkSizeKb(): number | null {
   try {

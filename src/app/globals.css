@@ -8,19 +8,19 @@
    All text pairings below meet WCAG AA (>= 4.5:1).
 ---------------------------------------------------------------- */
 :root {
-  --bg: 246 247 251;
+  --bg: 245 248 253;
   --surface: 255 255 255;
-  --surface2: 238 241 248;
-  --line: 223 228 240;
-  --ink: 17 24 39;
-  --ink2: 71 80 100;
-  --ink3: 108 118 138;
-  --brand: 37 99 235;        /* confident blue */
-  --brand-soft: 233 240 255;
+  --surface2: 237 243 251;
+  --line: 217 228 242;
+  --ink: 10 31 68;
+  --ink2: 52 74 110;
+  --ink3: 99 118 146;
+  --brand: 15 42 92;        /* navy */
+  --brand-soft: 231 239 252;
   --brand-ink: 255 255 255;
-  --accent: 180 83 9;        /* warm amber (AA on light) */
-  --accent-soft: 255 244 219;
-  --accent-ink: 120 53 15;
+  --accent: 30 64 175;       /* cobalt, navy family */
+  --accent-soft: 232 240 254;
+  --accent-ink: 15 42 92;
   --good: 21 128 61;
   --good-soft: 226 250 235;
   --bad: 185 28 28;
@@ -35,19 +35,19 @@
 }
 
 [data-theme="dark"] {
-  --bg: 9 13 26;
-  --surface: 17 25 45;
-  --surface2: 25 35 60;
-  --line: 40 51 77;
-  --ink: 232 237 247;
-  --ink2: 172 183 204;
-  --ink3: 140 152 175;
-  --brand: 96 165 250;
-  --brand-soft: 23 37 84;
-  --brand-ink: 9 13 26;
-  --accent: 251 191 36;
-  --accent-soft: 66 48 12;
-  --accent-ink: 253 230 138;
+  --bg: 6 17 38;
+  --surface: 11 26 54;
+  --surface2: 17 36 72;
+  --line: 34 56 96;
+  --ink: 240 245 255;
+  --ink2: 178 193 218;
+  --ink3: 132 150 180;
+  --brand: 120 162 235;
+  --brand-soft: 20 42 82;
+  --brand-ink: 6 17 38;
+  --accent: 160 192 245;
+  --accent-soft: 24 48 90;
+  --accent-ink: 205 222 248;
   --good: 74 222 128;
   --good-soft: 18 51 34;
   --bad: 248 113 113;

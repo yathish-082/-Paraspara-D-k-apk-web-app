@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
-import { Card, EmptyState, ErrorNote, Meter, PageSkeleton, Pill, Skeleton, Stat, useFlash } from "@/components/ui";
+import { Card, EmptyState, ErrorNote, Meter, PageSkeleton, Pill, Ring, Skeleton, Stat, useFlash } from "@/components/ui";
 import { Sparkline } from "@/components/charts";
 import {
   ArrowRight, BoltIcon, CardsIcon, CheckIcon, ClockIcon, FlameIcon, SparklesIcon,
@@ -79,11 +79,11 @@ const KIND_META: Record<string, { label: string; tone: "brand" | "good" | "warn"
 
 /** Each subject gets a stable colour band and icon, in the order the API returns them. */
 const SUBJECT_STYLE = [
-  { bar: "bg-brand", soft: "bg-brand-soft", text: "text-brand", icon: BookIcon },
-  { bar: "bg-accent", soft: "bg-accent-soft", text: "text-accent-ink", icon: MapIcon },
-  { bar: "bg-good", soft: "bg-good-soft", text: "text-good", icon: TargetIcon },
-  { bar: "bg-bad", soft: "bg-bad-soft", text: "text-bad", icon: NoteIcon },
-  { bar: "bg-warn", soft: "bg-warn-soft", text: "text-warn", icon: TrophyIcon },
+  { bar: "bg-gradient-to-r from-[#0F2A5C] to-[#2563EB]", soft: "bg-brand-soft", text: "text-brand", icon: BookIcon },
+  { bar: "bg-gradient-to-r from-[#1E40AF] to-[#38BDF8]", soft: "bg-accent-soft", text: "text-accent-ink", icon: MapIcon },
+  { bar: "bg-gradient-to-r from-[#0F766E] to-[#34D399]", soft: "bg-good-soft", text: "text-good", icon: TargetIcon },
+  { bar: "bg-gradient-to-r from-[#9D174D] to-[#F472B6]", soft: "bg-bad-soft", text: "text-bad", icon: NoteIcon },
+  { bar: "bg-gradient-to-r from-[#92400E] to-[#FBBF24]", soft: "bg-warn-soft", text: "text-warn", icon: TrophyIcon },
 ];
 
 export default function HomePage() {
@@ -152,9 +152,10 @@ function Home() {
   return (
     <div className="space-y-4">
       {/* Exam header + mission card, like the reference's "Preparing for…" bar. */}
-      <section className="relative overflow-hidden rounded-3xl bg-brand p-5 text-brand-ink shadow-card">
+      <section className="animate-rise relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0A1F44] via-[#123566] to-[#1E4E9C] p-5 text-white shadow-card">
         <div className="pointer-events-none absolute -right-10 -top-12 h-44 w-44 rounded-full bg-white/10" aria-hidden="true" />
         <div className="pointer-events-none absolute -bottom-16 -left-8 h-40 w-40 rounded-full bg-white/5" aria-hidden="true" />
+        <div className="pointer-events-none absolute right-16 top-20 h-24 w-24 rounded-full bg-[#60A5FA]/20 blur-2xl" aria-hidden="true" />
         <div className="relative flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/icon-paraspara-192.png" alt="" className="h-12 w-12 shrink-0 rounded-2xl ring-2 ring-white/30" />
@@ -207,7 +208,7 @@ function Home() {
       ) : null}
 
       {/* Subjects rail: progress + the next chapter to open. */}
-      <section className="space-y-2">
+      <section className="animate-rise space-y-2">
         <div className="flex items-end justify-between gap-2">
           <div>
             <h2 className="font-display text-lg font-bold">Subjects</h2>
@@ -381,7 +382,12 @@ function Home() {
             </div>
             {d.trend.length ? (
               <>
-                <Sparkline data={trendPoints} label="Accuracy over the last 30 days" tone={d.week.accuracy >= 60 ? "good" : "brand"} />
+                <div className="flex items-center gap-3">
+                  <Ring value={d.accuracy30} size={72} stroke={7} tone={d.week.accuracy >= 60 ? "good" : "brand"} />
+                  <div className="min-w-0 flex-1">
+                    <Sparkline data={trendPoints} label="Accuracy over the last 30 days" tone={d.week.accuracy >= 60 ? "good" : "brand"} />
+                  </div>
+                </div>
                 <div className="mt-1 flex items-center justify-between text-xs text-ink3">
                   <span>{d.trend[0] ? fmtDate(d.trend[0].date) : ""}</span>
                   <span className="font-bold text-ink">{d.accuracy30}% avg</span>

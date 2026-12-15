@@ -47,7 +47,7 @@ import android.widget.Toast;
 import java.util.Locale;
 
 /**
- * Paraspara Dīkṣā - StudyAI on Android.
+ * Paraspara DÄ«ká¹£Ä - StudyAI on Android.
  *
  * The study experience itself is the Next.js app served by the user's StudyAI
  * server; this activity is the native shell around it: WebView, file uploads,
@@ -66,11 +66,12 @@ public class MainActivity extends Activity {
     // notification should not force a fingerprint every time).
     private static final long LOCK_AFTER_MS = 30000;
 
-    private static final int BG = 0xFF0B0E12;
-    private static final int PANEL_BG = 0xFF151B24;
-    private static final int TEXT = 0xFFE9EEF5;
-    private static final int MUTED = 0xFF9AA7B6;
-    private static final int GOLD = 0xFFD8B45A;
+    // Navy + white shell, matching the web app.
+    private static final int BG = 0xFF0A1F44;
+    private static final int PANEL_BG = 0xFF0F2A5C;
+    private static final int TEXT = 0xFFFFFFFF;
+    private static final int MUTED = 0xFFB2C1DA;
+    private static final int ACCENT = 0xFFFFFFFF;
 
     private FrameLayout root;
     private WebView web;
@@ -286,7 +287,7 @@ public class MainActivity extends Activity {
         panel.setPadding(dp(28), dp(36), dp(28), dp(36));
 
         TextView crest = new TextView(this);
-        crest.setText("Paraspara Dīkṣā");
+        crest.setText("Paraspara DÄ«ká¹£Ä");
         crest.setTextColor(TEXT);
         crest.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
         crest.setTypeface(Typeface.create("serif", Typeface.BOLD));
@@ -296,7 +297,7 @@ public class MainActivity extends Activity {
 
         TextView title = new TextView(this);
         title.setText(R.string.offline_title);
-        title.setTextColor(GOLD);
+        title.setTextColor(ACCENT);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setGravity(Gravity.CENTER);
@@ -340,8 +341,8 @@ public class MainActivity extends Activity {
         Button retry = new Button(this);
         retry.setText(R.string.retry);
         retry.setAllCaps(false);
-        retry.setTextColor(0xFF10141A);
-        retry.setBackgroundColor(GOLD);
+        retry.setTextColor(0xFF0A1F44);
+        retry.setBackgroundColor(ACCENT);
         retry.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -369,7 +370,7 @@ public class MainActivity extends Activity {
         Button browser = new Button(this);
         browser.setText(R.string.open_browser);
         browser.setAllCaps(false);
-        browser.setTextColor(GOLD);
+        browser.setTextColor(ACCENT);
         browser.setBackgroundColor(PANEL_BG);
         browser.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -438,7 +439,7 @@ public class MainActivity extends Activity {
         share.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                shareText((web.getTitle() == null ? "Paraspara Dīkṣā" : web.getTitle())
+                shareText((web.getTitle() == null ? "Paraspara DÄ«ká¹£Ä" : web.getTitle())
                         + "\n" + (web.getUrl() == null ? serverUrl : web.getUrl()));
             }
         });
@@ -454,15 +455,15 @@ public class MainActivity extends Activity {
     private TextView pill(String label) {
         TextView t = new TextView(this);
         t.setText(label);
-        t.setTextColor(GOLD);
+        t.setTextColor(ACCENT);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(16), 0, dp(16), 0);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xEE151B24);
+        bg.setColor(0xEE0F2A5C);
         bg.setCornerRadius(dp(24));
-        bg.setStroke(dp(1), 0x55D8B45A);
+        bg.setStroke(dp(1), 0x66FFFFFF);
         t.setBackground(bg);
         t.setElevation(dp(3));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -589,7 +590,7 @@ public class MainActivity extends Activity {
         if (authCancel != null) return;
         try {
             BiometricPrompt.Builder builder = new BiometricPrompt.Builder(this)
-                    .setTitle("Unlock Paraspara Dīkṣā")
+                    .setTitle("Unlock Paraspara DÄ«ká¹£Ä")
                     .setSubtitle("Use your fingerprint, face or phone PIN");
             if (Build.VERSION.SDK_INT >= 30) {
                 builder.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK

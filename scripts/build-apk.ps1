@@ -76,8 +76,8 @@ Run (Join-Path $bt "aapt2.exe") @(
   "--java", $gen,
   "--min-sdk-version", "24",
   "--target-sdk-version", "34",
-  "--version-code", "7",
-  "--version-name", "1.3.1",
+  "--version-code", "8",
+  "--version-name", "1.5.0",
   "--auto-add-overlay"
 )
 if (-not (Test-Path $baseApk)) { Fail "aapt2 link produced no APK" }
