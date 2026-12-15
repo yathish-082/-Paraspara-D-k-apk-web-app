@@ -130,6 +130,12 @@ function SignInInner() {
 
           {error ? <div className="mb-4"><ErrorNote message={error} /></div> : null}
 
+          {params.get("expired") === "1" && !error ? (
+            <div className="mb-4">
+              <Flash tone="info" message="Your session ended. Sign in again to continue where you left off." />
+            </div>
+          ) : null}
+
           {mode === "login" ? (
             <form
               className="space-y-3.5"

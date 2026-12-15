@@ -30,6 +30,11 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     data = { error: text };
   }
   if (!res.ok) {
+    // A 401 means the server no longer knows this session (for example after a
+    // Vercel instance reset). Send the student to sign-in instead of a dead end.
+    if (res.status === 401 && typeof window !== "undefined" && !window.location.pathname.startsWith("/signin")) {
+      window.location.assign("/signin?expired=1");
+    }
     throw new ApiError(data?.error ?? "Something went wrong.", res.status, data?.code);
   }
   return data as T;
