@@ -7,7 +7,7 @@ import { invalidateMe, post, relative, useApi, useMe, cn } from "@/lib/client";
 import {
   BookIcon, CardsIcon, ChartIcon, FlameIcon, HomeIcon, InfoIcon, LogoutIcon, MenuIcon, MessageIcon,
   SettingsIcon, ShieldIcon, SparklesIcon, TargetIcon, UserIcon, CalendarIcon, NoteIcon,
-  UsersIcon, OfflineIcon, BoltIcon, MapIcon,
+  UsersIcon, OfflineIcon, BoltIcon, MapIcon, DownloadIcon,
 } from "./icons";
 import { EmptyState, Sheet, Skeleton } from "./ui";
 
@@ -139,6 +139,9 @@ export function AppShell({
                 <ShieldIcon size={19} /> {me.user.role === "owner" ? "Control" : "Admin"}
               </Link>
             ) : null}
+            <a href="/Paraspara-Diksha.apk" download="Paraspara-Diksha.apk" className="sidebar-link">
+              <DownloadIcon size={19} /> Download APK
+            </a>
           </nav>
 
           <div className="mt-auto space-y-2 pt-4">
@@ -312,6 +315,9 @@ export function AppShell({
           <Link href="/offline" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-3 py-3 text-sm font-semibold">
             <OfflineIcon size={18} /> Offline
           </Link>
+          <a href="/Paraspara-Diksha.apk" download="Paraspara-Diksha.apk" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-3 py-3 text-sm font-semibold">
+            <DownloadIcon size={18} /> Download APK
+          </a>
           {me?.user.role === "admin" || me?.user.role === "owner" ? (
             <Link href="/admin" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-3 py-3 text-sm font-semibold">
               <ShieldIcon size={18} /> {me.user.role === "owner" ? "Control" : "Admin"}

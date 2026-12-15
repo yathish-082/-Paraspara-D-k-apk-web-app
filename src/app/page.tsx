@@ -1,7 +1,7 @@
 import Link from "next/link";
 import {
   SparklesIcon, UploadIcon, CardsIcon, TargetIcon, ChartIcon, CalendarIcon, BoltIcon, ShieldIcon,
-  CheckIcon, ArrowRight, OfflineIcon, LanguagesIcon, UsersIcon,
+  CheckIcon, ArrowRight, OfflineIcon, LanguagesIcon, UsersIcon, DownloadIcon,
 } from "@/components/icons";
 
 const features = [
@@ -31,6 +31,9 @@ export default function WelcomePage() {
           </span>
           <span className="font-display text-lg font-bold">StudyAI</span>
           <nav className="ml-auto flex items-center gap-2">
+            <a href="/Paraspara-Diksha.apk" download="Paraspara-Diksha.apk" className="btn-ghost btn-sm hidden sm:inline-flex">
+              <DownloadIcon size={15} /> Android app
+            </a>
             <Link href="/signin" className="btn-ghost btn-sm">Sign in</Link>
             <Link href="/signin?mode=signup" className="btn-primary btn-sm">
               Start free <ArrowRight size={16} />
@@ -60,6 +63,9 @@ export default function WelcomePage() {
               <Link href="/signin?demo=1" className="btn-outline">
                 Open the demo student
               </Link>
+              <a href="/Paraspara-Diksha.apk" download="Paraspara-Diksha.apk" className="btn-ghost">
+                <DownloadIcon size={16} /> Get the Android app
+              </a>
             </div>
             <p className="mt-3 text-xs text-ink3">
               Free plan: 12 AI actions a day, unlimited practice, two mocks a week. No card needed.
