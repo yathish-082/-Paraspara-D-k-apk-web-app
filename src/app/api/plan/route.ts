@@ -17,11 +17,11 @@ export async function GET(req: Request) {
 }
 
 async function loadPlan(userId: string, days: number) {
-  const plan = get<any>("SELECT * FROM study_plans WHERE user_id=? ORDER BY created_at DESC LIMIT 1", userId);
-  const profile = get<any>("SELECT * FROM exam_profiles WHERE user_id=? ORDER BY created_at DESC LIMIT 1", userId);
+  const plan = await get<any>("SELECT * FROM study_plans WHERE user_id=? ORDER BY created_at DESC LIMIT 1", userId);
+  const profile = await get<any>("SELECT * FROM exam_profiles WHERE user_id=? ORDER BY created_at DESC LIMIT 1", userId);
   const from = addDaysDate(today(), -2);
   const to = addDaysDate(today(), days);
-  const items = all<any>(
+  const items = await all<any>(
     "SELECT * FROM plan_items WHERE user_id=? AND date >= ? AND date <= ? ORDER BY date, order_idx",
     userId,
     from,
@@ -78,32 +78,33 @@ export async function POST(req: Request) {
 
       if (action === "focus") {
         const minutes = Math.max(1, Math.min(180, Number(body.minutes ?? 25)));
-        run("INSERT INTO study_sessions(id, user_id, minutes, kind, started_at) VALUES(?,?,?,?,?)", uid("ss"), user.id, minutes, String(body.kind ?? "focus"), now());
-        const streak = touchStreak(user.id, Math.round(minutes / 5));
+        await run("INSERT INTO study_sessions(id, user_id, minutes, kind, started_at) VALUES(?,?,?,?,?)", uid("ss"), user.id, minutes, String(body.kind ?? "focus"), now());
+        const streak = await touchStreak(user.id, Math.round(minutes / 5));
         return { logged: minutes, streak };
       }
 
       if (action !== "replan") throw badRequest("Unknown plan action.");
 
-      const profile = get<any>("SELECT * FROM exam_profiles WHERE user_id=? ORDER BY created_at DESC LIMIT 1", user.id);
+      const profile = await get<any>("SELECT * FROM exam_profiles WHERE user_id=? ORDER BY created_at DESC LIMIT 1", user.id);
       if (!profile?.exam_date) throw badRequest("Add an exam date first — the plan needs a finish line.");
 
-      const oldPlan = get<any>("SELECT * FROM study_plans WHERE user_id=? ORDER BY created_at DESC LIMIT 1", user.id);
-      const pending = all<any>(
+      const oldPlan = await get<any>("SELECT * FROM study_plans WHERE user_id=? ORDER BY created_at DESC LIMIT 1", user.id);
+      const pending = await all<any>(
         "SELECT title, subject, topic, kind, minutes, date FROM plan_items WHERE user_id=? AND status='pending' AND date < ?",
         user.id,
         today(),
       );
-      const nodes = syllabusFor(profile.exam_id).map((t) => {
-        const m = get<{ accuracy: number }>(
+      const nodes: any[] = [];
+      for (const t of syllabusFor(profile.exam_id)) {
+        const m = await get<{ accuracy: number }>(
           "SELECT accuracy FROM topic_mastery WHERE user_id=? AND subject=? AND topic=?",
           user.id,
           t.subject,
           t.topic,
         );
-        return { subject: t.subject, topic: t.topic, weight: t.weight, mastery: m?.accuracy ?? 0 };
-      });
-      const weak = all<any>("SELECT subject, topic FROM topic_mastery WHERE user_id=? AND attempts>=2 AND accuracy<58", user.id).map(
+        nodes.push({ subject: t.subject, topic: t.topic, weight: t.weight, mastery: m?.accuracy ?? 0 });
+      }
+      const weak = (await all<any>("SELECT subject, topic FROM topic_mastery WHERE user_id=? AND attempts>=2 AND accuracy<58", user.id)).map(
         (r) => `${r.subject}::${r.topic}`,
       );
 
@@ -117,13 +118,13 @@ export async function POST(req: Request) {
       });
 
       // Keep history: past items stay, today/future pending items are superseded.
-      run("DELETE FROM plan_items WHERE user_id=? AND status='pending' AND date >= ?", user.id, today());
-      if (oldPlan) run("UPDATE plan_items SET status='moved' WHERE user_id=? AND status='pending' AND date < ?", user.id, today());
+      await run("DELETE FROM plan_items WHERE user_id=? AND status='pending' AND date >= ?", user.id, today());
+      if (oldPlan) await run("UPDATE plan_items SET status='moved' WHERE user_id=? AND status='pending' AND date < ?", user.id, today());
 
       let planId = oldPlan?.id;
       if (!planId) {
         planId = uid("plan");
-        run(
+        await run(
           "INSERT INTO study_plans(id, user_id, exam_profile_id, start_date, exam_date, hours_per_day, version, auto_replanned, created_at) VALUES(?,?,?,?,?,?,?,?,?)",
           planId,
           user.id,
@@ -136,12 +137,12 @@ export async function POST(req: Request) {
           now(),
         );
       } else {
-        run("UPDATE study_plans SET version = version + 1, auto_replanned=1 WHERE id=?", planId);
+        await run("UPDATE study_plans SET version = version + 1, auto_replanned=1 WHERE id=?", planId);
       }
 
       for (const item of result.items.slice(0, 400)) {
         if (item.date < today()) continue;
-        run(
+        await run(
           `INSERT INTO plan_items(id, plan_id, user_id, date, slot, kind, title, subject, topic, minutes, status, order_idx)
            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
           uid("pi"),
@@ -170,21 +171,21 @@ export async function PATCH(req: Request) {
     withUser(async (user) => {
       const body = (await req.json()) as any;
       const itemId = String(body.itemId ?? "");
-      const item = get<any>("SELECT * FROM plan_items WHERE id=? AND user_id=?", itemId, user.id);
+      const item = await get<any>("SELECT * FROM plan_items WHERE id=? AND user_id=?", itemId, user.id);
       if (!item) throw badRequest("That session was not found in your plan.");
 
       if (typeof body.status === "string") {
         const status = ["pending", "done", "missed", "moved"].includes(body.status) ? body.status : "pending";
-        run("UPDATE plan_items SET status=? WHERE id=?", status, itemId);
-        if (status === "done") touchStreak(user.id, 8);
+        await run("UPDATE plan_items SET status=? WHERE id=?", status, itemId);
+        if (status === "done") await touchStreak(user.id, 8);
       }
       if (typeof body.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.date)) {
         if (body.date < today()) throw badRequest("Sessions can only move to today or later.");
-        run("UPDATE plan_items SET date=? WHERE id=?", body.date, itemId);
+        await run("UPDATE plan_items SET date=? WHERE id=?", body.date, itemId);
       }
-      if (body.minutes) run("UPDATE plan_items SET minutes=? WHERE id=?", Math.max(5, Math.min(180, Number(body.minutes))), itemId);
+      if (body.minutes) await run("UPDATE plan_items SET minutes=? WHERE id=?", Math.max(5, Math.min(180, Number(body.minutes))), itemId);
 
-      const updated = get<any>("SELECT * FROM plan_items WHERE id=?", itemId);
+      const updated = await get<any>("SELECT * FROM plan_items WHERE id=?", itemId);
       return { item: updated };
     }),
   );
@@ -195,8 +196,8 @@ export async function PUT(req: Request) {
     withUser(async (user) => {
       const body = (await req.json()) as any;
       const minutes = Math.max(1, Math.min(600, Number(body.minutes ?? 25)));
-      run("INSERT INTO study_sessions(id, user_id, minutes, kind, started_at) VALUES(?,?,?,?,?)", uid("ss"), user.id, minutes, String(body.kind ?? "focus"), now());
-      const streak = touchStreak(user.id, Math.round(minutes / 5));
+      await run("INSERT INTO study_sessions(id, user_id, minutes, kind, started_at) VALUES(?,?,?,?,?)", uid("ss"), user.id, minutes, String(body.kind ?? "focus"), now());
+      const streak = await touchStreak(user.id, Math.round(minutes / 5));
       return { logged: minutes, streak };
     }),
   );

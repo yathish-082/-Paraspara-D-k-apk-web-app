@@ -5,16 +5,21 @@ import { AuthError, requireUser, type User } from "./auth";
 import { get, run, today } from "./db";
 
 let booted = false;
-export function bootstrap() {
-  if (booted) return;
+let bootPromise: Promise<void> | null = null;
+export function bootstrap(): Promise<void> {
+  if (booted) return Promise.resolve();
   const g = globalThis as unknown as { __studyaiBooted?: boolean };
   if (g.__studyaiBooted) {
     booted = true;
-    return;
+    return Promise.resolve();
   }
-  ensureSeed();
-  g.__studyaiBooted = true;
-  booted = true;
+  if (!bootPromise) {
+    bootPromise = ensureSeed().then(() => {
+      g.__studyaiBooted = true;
+      booted = true;
+    });
+  }
+  return bootPromise;
 }
 
 export class HttpError extends Error {
@@ -47,7 +52,7 @@ export function errorResponse(err: unknown) {
 /** Wraps a route so every handler gets bootstrap + uniform errors. */
 export async function api(fn: () => Promise<unknown> | unknown): Promise<Response> {
   try {
-    bootstrap();
+    await bootstrap();
     const out = await fn();
     if (out instanceof Response) return out;
     return json(out ?? { ok: true });
@@ -69,7 +74,7 @@ export async function readJson<T = any>(req: Request): Promise<T> {
   }
 }
 
-export function spendAi(user: User, units = 1) {
+export async function spendAi(user: User, units = 1) {
   const day = today();
   const used = user.daily_ai_day === day ? user.daily_ai_used : 0;
   const limit = user.plan === "pro" ? 5000 : 12;
@@ -82,7 +87,7 @@ export function spendAi(user: User, units = 1) {
       "quota",
     );
   }
-  run("UPDATE users SET daily_ai_used=?, daily_ai_day=? WHERE id=?", used + units, day, user.id);
+  await run("UPDATE users SET daily_ai_used=?, daily_ai_day=? WHERE id=?", used + units, day, user.id);
 }
 
 export function param<T = string>(value: T | undefined, name: string): T {

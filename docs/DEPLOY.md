@@ -69,22 +69,27 @@ automatically) deploys a new version.
 Do **not** set `JAVA_ENGINE_URL` on Vercel - the Java service runs locally; the
 TypeScript engines are the fallback.
 
-## Important: the database on Vercel
+## Database on Vercel: Turso
 
-StudyAI uses a SQLite file. Vercel's serverless filesystem is read-only except
-`/tmp`, and `/tmp` is ephemeral - it disappears when instances recycle. The code
-therefore defaults to `/tmp/studyai` on Vercel, which runs but **does not keep
-data between deployments**.
+The production database is **Turso** (serverless SQLite), connected through the
+Vercel Marketplace. `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are set on the
+Vercel project (Production); locally they live in `.env.turso` (gitignored).
 
-For a real deployment choose one:
+- The app uses `node:sqlite` on `.data/studyai.db` locally and libSQL/Turso in
+  production - same SQL, one async interface in `src/lib/db.ts`.
+- Copy/sync the local database into Turso:
 
-1. **Demo only** - accept the reset: every deploy starts from the seed. Fine for
-   showing the app, not for real accounts or notes.
-2. **Hosted database** - move from SQLite to Turso (libSQL) or Postgres. This is
-   a code change in `src/lib/db.ts` plus every sync call site becoming async; I
-   can do it as a separate task once you create the database and give me its URL.
-3. **A host with a disk** - Render, Fly.io, Railway or a VPS keep the SQLite file
-   permanently. Same code, no changes.
+  ```powershell
+  npm run db:push      # scripts/migrate-to-turso.mjs
+  ```
 
-Until one of these is chosen, the Vercel link is a demo and your local laptop
-server remains the real instance.
+- File uploads still land in `/tmp` on Vercel (ephemeral); extracted text and all
+  study data live in Turso, so the app keeps working after a restart.
+- If `TURSO_DATABASE_URL` is unset, the app simply uses the local SQLite file.
+
+## Important: the database on Vercel (history)
+
+Before Turso, StudyAI used a SQLite file. Vercel's serverless filesystem is
+read-only except `/tmp`, and `/tmp` is ephemeral - it disappears when instances
+recycle. That caused sessions to expire mid-use and data resets. Turso removes
+that limitation; the old notes are kept here for context.

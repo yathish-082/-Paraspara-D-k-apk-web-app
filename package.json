@@ -1,6 +1,6 @@
 {
   "name": "studyai",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "private": true,
   "description": "StudyAI - AI-powered study companion and mock-test platform",
   "scripts": {
@@ -12,12 +12,14 @@
     "typecheck": "tsc --noEmit",
     "smoke": "node scripts/smoke.mjs",
     "db": "node scripts/db.mjs",
+    "db:push": "node scripts/migrate-to-turso.mjs",
     "logo": "powershell -ExecutionPolicy Bypass -File scripts/make-logo.ps1",
     "apk": "powershell -ExecutionPolicy Bypass -File scripts/build-apk.ps1",
     "push": "powershell -ExecutionPolicy Bypass -File scripts/publish.ps1",
     "hooks": "powershell -ExecutionPolicy Bypass -File scripts/install-hooks.ps1"
   },
   "dependencies": {
+    "@libsql/client": "^0.18.0",
     "jszip": "^3.10.1",
     "mammoth": "^1.8.0",
     "next": "^15.5.4",

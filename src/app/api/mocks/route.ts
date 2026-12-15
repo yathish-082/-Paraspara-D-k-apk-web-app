@@ -8,23 +8,25 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   return api(() =>
     withUser(async (user) => {
-      const exams = EXAMS.map((exam) => {
-        const papers = exam.papers.map((paper) => {
+      const exams: any[] = [];
+      for (const exam of EXAMS) {
+        const papers: any[] = [];
+        for (const paper of exam.papers) {
           const placeholders = paper.pools.map(() => "?").join(",");
-          const specific = get<{ n: number }>(
+          const specific = (await get<{ n: number }>(
             `SELECT COUNT(*) AS n FROM questions WHERE pool IN (${placeholders}) AND published=1 AND needs_review=0`,
             ...paper.pools,
-          )?.n ?? 0;
+          ))?.n ?? 0;
           const subjects = exam.subjects.map(() => "?").join(",");
-          const matched = get<{ n: number }>(
+          const matched = (await get<{ n: number }>(
             `SELECT COUNT(*) AS n FROM questions WHERE published=1 AND needs_review=0 AND subject IN (${subjects})`,
             ...exam.subjects,
-          )?.n ?? 0;
-          const pyq = get<{ n: number }>(
+          ))?.n ?? 0;
+          const pyq = (await get<{ n: number }>(
             `SELECT COUNT(*) AS n FROM questions WHERE pool IN (${placeholders}) AND published=1 AND is_pyq=1`,
             ...paper.pools,
-          )?.n ?? 0;
-          return {
+          ))?.n ?? 0;
+          papers.push({
             id: paper.id,
             name: paper.name,
             size: paper.size,
@@ -35,9 +37,9 @@ export async function GET() {
             pyq,
             quickReady: Math.min(50, specific + matched),
             fullReady: specific + matched >= paper.size,
-          };
-        });
-        return {
+          });
+        }
+        exams.push({
           id: exam.id,
           name: exam.name,
           short: exam.short,
@@ -46,17 +48,17 @@ export async function GET() {
           state: exam.state ?? null,
           subjects: exam.subjects,
           papers,
-        };
-      });
+        });
+      }
 
-      const attempts = all<any>(
+      const attempts = await all<any>(
         "SELECT id, title, exam_id, exam_name, score, max_score, correct, wrong, skipped, accuracy, submitted_at, kind, duration_sec FROM attempts WHERE user_id=? AND status='submitted' ORDER BY submitted_at DESC LIMIT 12",
         user.id,
       );
-      const topics = all<{ subject: string; topic: string; n: number }>(
+      const topics = await all<{ subject: string; topic: string; n: number }>(
         "SELECT subject, topic, COUNT(*) AS n FROM questions WHERE published=1 AND needs_review=0 GROUP BY subject, topic ORDER BY n DESC LIMIT 40",
       );
-      const years = all<{ year: number; n: number }>(
+      const years = await all<{ year: number; n: number }>(
         "SELECT year, COUNT(*) AS n FROM questions WHERE is_pyq=1 AND year IS NOT NULL AND published=1 GROUP BY year ORDER BY year DESC",
       );
       return {
@@ -65,7 +67,7 @@ export async function GET() {
         attempts,
         topics,
         years,
-        pyqLoaded: get<{ n: number }>("SELECT COUNT(*) AS n FROM questions WHERE is_pyq=1")?.n ?? 0,
+        pyqLoaded: (await get<{ n: number }>("SELECT COUNT(*) AS n FROM questions WHERE is_pyq=1"))?.n ?? 0,
       };
     }),
   );
@@ -100,7 +102,7 @@ export async function POST(req: Request) {
       const extra = filters.length ? " AND " + filters.join(" AND ") : "";
       const poolPlaceholders = paper.pools.map(() => "?").join(",");
 
-      const primary = all<any>(
+      const primary = await all<any>(
         `SELECT * FROM questions WHERE pool IN (${poolPlaceholders}) AND published=1 AND needs_review=0${extra}
          ORDER BY is_pyq DESC, RANDOM() LIMIT ?`,
         ...paper.pools,
@@ -114,13 +116,13 @@ export async function POST(req: Request) {
       if (picked.length < target) {
         const used = new Set(picked.map((p) => p.id));
         const subjectPlaceholders = exam.subjects.map(() => "?").join(",");
-        const fallback = all<any>(
+        const fallback = (await all<any>(
           `SELECT * FROM questions WHERE published=1 AND needs_review=0 AND subject IN (${subjectPlaceholders})${extra}
            ORDER BY is_pyq DESC, RANDOM() LIMIT ?`,
           ...exam.subjects,
           ...params,
           target * 2,
-        ).filter((q) => !used.has(q.id));
+        )).filter((q) => !used.has(q.id));
         const need = target - picked.length;
         picked = [...picked, ...fallback.slice(0, need)];
         toppedUp = Math.min(need, fallback.length);
@@ -150,7 +152,7 @@ export async function POST(req: Request) {
           ? `${exam.short} · ${paper.name} · Full length`
           : `${exam.short} · ${paper.name} · ${size}-question mock`;
 
-      run(
+      await run(
         `INSERT INTO mock_tests(id, user_id, exam_id, exam_name, paper, title, size, duration_min, negative, max_marks, format, filter_json, question_ids, created_at)
          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         id,

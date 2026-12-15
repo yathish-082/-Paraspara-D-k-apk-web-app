@@ -28,19 +28,22 @@ export async function GET(req: Request) {
         params.push(like, like, like, like);
       }
       sql += " ORDER BY created_at DESC LIMIT 100";
-      const rows = all<any>(sql, ...params);
-      const folders = all<{ folder: string; n: number }>(
+      const rows = await all<any>(sql, ...params);
+      const folders = await all<{ folder: string; n: number }>(
         "SELECT folder, COUNT(*) AS n FROM materials WHERE user_id=? GROUP BY folder ORDER BY n DESC",
         user.id,
       );
-      const materials = rows.map((m) => ({
-        ...m,
-        text: undefined,
-        topics: safeJson(m.topics, []),
-        cardCount: get<{ n: number }>("SELECT COUNT(*) AS n FROM flashcards WHERE material_id=?", m.id)?.n ?? 0,
-        dueCount: get<{ n: number }>("SELECT COUNT(*) AS n FROM flashcards WHERE material_id=? AND due <= ?", m.id, new Date().toISOString())?.n ?? 0,
-        hasGenerated: m.generated && m.generated !== "{}",
-      }));
+      const materials: any[] = [];
+      for (const m of rows) {
+        materials.push({
+          ...m,
+          text: undefined,
+          topics: safeJson(m.topics, []),
+          cardCount: (await get<{ n: number }>("SELECT COUNT(*) AS n FROM flashcards WHERE material_id=?", m.id))?.n ?? 0,
+          dueCount: (await get<{ n: number }>("SELECT COUNT(*) AS n FROM flashcards WHERE material_id=? AND due <= ?", m.id, new Date().toISOString()))?.n ?? 0,
+          hasGenerated: m.generated && m.generated !== "{}",
+        });
+      }
       return {
         materials,
         folders: folders.length ? folders : [{ folder: "General", n: 0 }],
@@ -154,14 +157,14 @@ export async function POST(req: Request) {
         if (!text && !sourceUrl) throw badRequest("There is nothing to process yet.");
       }
 
-      spendAi(user, 1);
+      await spendAi(user, 1);
       if (!title) title = text.slice(0, 60) || "Untitled material";
       const guess = subjectGuess(text || title);
       if (!subject) subject = guess.subject;
 
       const id = uid("mat");
       const words = text.trim() ? text.trim().split(/\s+/).length : 0;
-      run(
+      await run(
         `INSERT INTO materials(id, user_id, title, kind, source_url, file_path, subject, topics, folder, status, progress,
           page_count, word_count, text, generated, offline, created_at)
          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
@@ -184,7 +187,7 @@ export async function POST(req: Request) {
         now(),
       );
 
-      const material = get<any>("SELECT * FROM materials WHERE id=?", id);
+      const material = await get<any>("SELECT * FROM materials WHERE id=?", id);
       return { material: { ...material, text: undefined, note, needsTranscript }, next: needsTranscript ? "transcript" : "process" };
     }),
   );

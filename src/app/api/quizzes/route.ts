@@ -11,7 +11,7 @@ export async function GET(req: Request) {
   return api(() =>
     withUser(async (user) => {
       const limit = Math.min(30, Number(new URL(req.url).searchParams.get("limit") ?? 10) || 10);
-      const rows = all<any>(
+      const rows = await all<any>(
         `SELECT q.*, (SELECT COUNT(*) FROM quiz_questions qq WHERE qq.quiz_id=q.id) AS size,
            (SELECT a.id FROM attempts a WHERE a.quiz_id=q.id AND a.user_id=q.user_id ORDER BY a.submitted_at DESC LIMIT 1) AS last_attempt
          FROM quizzes q WHERE q.user_id=? ORDER BY q.created_at DESC LIMIT ?`,
@@ -34,7 +34,7 @@ export async function POST(req: Request) {
       const timerMin = Math.max(0, Math.min(180, Number(body.timerMin ?? (mode === "test" ? Math.ceil(count * 1.2) : 0))));
 
       if (user.is_guest) {
-        const used = get<{ n: number }>("SELECT COUNT(*) AS n FROM attempts WHERE user_id=? AND status='submitted'", user.id)?.n ?? 0;
+        const used = (await get<{ n: number }>("SELECT COUNT(*) AS n FROM attempts WHERE user_id=? AND status='submitted'", user.id))?.n ?? 0;
         if (used >= 1) {
           throw badRequest("Guest mode includes one free quiz. Create an account to keep your streak and progress.");
         }
@@ -47,10 +47,10 @@ export async function POST(req: Request) {
       let subject = body.subject ?? null;
 
       if (source === "material") {
-        const material = get<any>("SELECT * FROM materials WHERE id=? AND user_id=?", materialId, user.id);
+        const material = await get<any>("SELECT * FROM materials WHERE id=? AND user_id=?", materialId, user.id);
         if (!material) throw badRequest("Pick a material first — the quiz is built from its text.");
         if (!material.text || material.text.length < 60) throw badRequest("That material has no readable text yet.");
-        spendAi(user, 1);
+        await spendAi(user, 1);
         const gen = generateQuiz(material.text, {
           count,
           difficulty,
@@ -60,14 +60,15 @@ export async function POST(req: Request) {
           types: Array.isArray(body.types) && body.types.length ? body.types : undefined,
         });
         if (!gen.questions.length) throw badRequest("Not enough usable text to build a quiz. Add a longer transcript or more pages.");
-        questions = gen.questions.map((q, i) => insertGenerated(q, user.id, i));
+        questions = [];
+        for (const [i, q] of gen.questions.entries()) questions.push(await insertGenerated(q, user.id, i));
         title = `Quiz · ${material.title}`;
         topic = body.topic ?? material.title;
         subject = material.subject ?? "General Studies";
       } else if (source === "retest" || Array.isArray(body.questionIds)) {
         const ids: string[] = (body.questionIds ?? []).slice(0, count);
         if (!ids.length) throw badRequest("No questions were selected for the retest.");
-        questions = all<any>(
+        questions = await all<any>(
           `SELECT * FROM questions WHERE id IN (${ids.map(() => "?").join(",")})`,
           ...ids,
         );
@@ -92,7 +93,7 @@ export async function POST(req: Request) {
           where += " AND pool=?";
           params.push(body.pool);
         }
-        const pool = all<any>(`SELECT * FROM questions WHERE ${where} ORDER BY RANDOM() LIMIT ?`, ...params, count);
+        const pool = await all<any>(`SELECT * FROM questions WHERE ${where} ORDER BY RANDOM() LIMIT ?`, ...params, count);
         if (!pool.length) {
           throw badRequest("No questions match those filters yet. Try another topic or difficulty, or upload material to generate a quiz.");
         }
@@ -103,7 +104,7 @@ export async function POST(req: Request) {
       if (!questions.length) throw badRequest("No questions could be created. Try a smaller count or another topic.");
 
       const quizId = uid("qz");
-      run(
+      await run(
         "INSERT INTO quizzes(id, user_id, material_id, title, topic, mode, difficulty, timer_min, source, created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
         quizId,
         user.id,
@@ -116,13 +117,13 @@ export async function POST(req: Request) {
         source,
         now(),
       );
-      questions.forEach((q, idx) => {
-        run("INSERT INTO quiz_questions(quiz_id, question_id, idx) VALUES(?,?,?)", quizId, q.id, idx);
-      });
+      for (const [idx, q] of questions.entries()) {
+        await run("INSERT INTO quiz_questions(quiz_id, question_id, idx) VALUES(?,?,?)", quizId, q.id, idx);
+      }
 
       // Practice mode can safely show answers; test mode grades server-side.
       const payload = questions.map((q) => publicQuestion(q, mode === "practice"));
-      touchStreak(user.id, 2);
+      await touchStreak(user.id, 2);
       return {
         quiz: {
           id: quizId,
@@ -142,9 +143,9 @@ export async function POST(req: Request) {
   );
 }
 
-function insertGenerated(q: GenQuestion, userId: string, idx: number) {
+async function insertGenerated(q: GenQuestion, userId: string, idx: number) {
   const id = uid("gq");
-  run(
+  await run(
     `INSERT INTO questions(id, exam_id, paper, pool, qno, subject, topic, difficulty, type, stem, options, answer,
       explanation, source_url, source_ref, is_pyq, needs_review, published, tags, language, created_at)
      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,

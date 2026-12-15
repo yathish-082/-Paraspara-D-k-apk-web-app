@@ -33,7 +33,7 @@ export async function GET() {
         subjects: e.subjects,
       })),
       languages: LANGUAGES,
-      totalQuestions: get<{ n: number }>("SELECT COUNT(*) AS n FROM questions WHERE published=1")?.n ?? 0,
+      totalQuestions: (await get<{ n: number }>("SELECT COUNT(*) AS n FROM questions WHERE published=1"))?.n ?? 0,
     };
   });
 }
@@ -50,7 +50,7 @@ export async function POST(req: Request) {
         if (!exam) throw badRequest("Choose an exam first.");
         const pools = exam.papers.flatMap((p) => p.pools);
         const placeholders = pools.map(() => "?").join(",");
-        const questions = all<any>(
+        const questions = await all<any>(
           `SELECT id, stem, options, subject, topic, difficulty, answer, explanation, type FROM questions
            WHERE published=1 AND needs_review=0 AND (pool IN (${placeholders}) OR subject IN (${exam.subjects.map(() => "?").join(",")}))
            ORDER BY RANDOM() LIMIT 10`,
@@ -59,7 +59,7 @@ export async function POST(req: Request) {
         );
         if (questions.length < 5) {
           // never dead-end: fall back to a general diagnostic
-          const fallback = all<any>("SELECT id, stem, options FROM questions WHERE published=1 ORDER BY RANDOM() LIMIT 10");
+          const fallback = await all<any>("SELECT id, stem, options FROM questions WHERE published=1 ORDER BY RANDOM() LIMIT 10");
           if (!fallback.length) throw badRequest("The diagnostic needs at least 5 questions in the bank.");
           return { questions: fallback.map((q) => ({ ...q, options: safeArr(q.options) })), fallback: true };
         }
@@ -81,7 +81,7 @@ export async function POST(req: Request) {
         const answers: Record<string, string> = body.answers ?? {};
         const ids = Object.keys(answers);
         if (!ids.length) throw badRequest("Answer at least one question.");
-        const rows = all<any>(`SELECT * FROM questions WHERE id IN (${ids.map(() => "?").join(",")})`, ...ids);
+        const rows = await all<any>(`SELECT * FROM questions WHERE id IN (${ids.map(() => "?").join(",")})`, ...ids);
         const bySubject: Record<string, { total: number; correct: number }> = {};
         let correct = 0;
         for (const q of rows) {
@@ -124,9 +124,9 @@ export async function POST(req: Request) {
         const weakSubjects: string[] = Array.isArray(body.weak) && body.weak.length ? body.weak : diagnostic?.weak ?? [];
         const strongSubjects: string[] = Array.isArray(body.strong) && body.strong.length ? body.strong : diagnostic?.strong ?? [];
 
-        run("DELETE FROM exam_profiles WHERE user_id=?", user.id);
+        await run("DELETE FROM exam_profiles WHERE user_id=?", user.id);
         const profileId = uid("exp");
-        run(
+        await run(
           `INSERT INTO exam_profiles(id, user_id, exam_id, exam_name, paper, exam_date, daily_hours, language, target_year, strong_subjects, weak_subjects, level, diagnostic_score, created_at)
            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
           profileId,
@@ -144,12 +144,12 @@ export async function POST(req: Request) {
           diagnostic?.accuracy ?? null,
           now(),
         );
-        run("UPDATE users SET onboarded=1, language=? WHERE id=?", language, user.id);
+        await run("UPDATE users SET onboarded=1, language=? WHERE id=?", language, user.id);
 
         // Seed mastery from the diagnostic so weak topics are real from day one.
         if (diagnostic?.bySubject) {
           for (const s of diagnostic.bySubject as { subject: string; accuracy: number; total: number }[]) {
-            run(
+            await run(
               `INSERT INTO topic_mastery(id, user_id, subject, topic, attempts, correct, accuracy, avg_time_ms, last_seen)
                VALUES(?,?,?,?,?,?,?,?,?)
                ON CONFLICT(user_id, subject, topic) DO UPDATE SET accuracy=excluded.accuracy, attempts=excluded.attempts`,
@@ -166,15 +166,15 @@ export async function POST(req: Request) {
           }
         }
 
-        const planResult = createPlan(user.id, {
+        const planResult = await createPlan(user.id, {
           examId: exam.id,
           examDate,
           dailyHours,
           weak: weakSubjects,
         });
 
-        touchStreak(user.id, 20);
-        run(
+        await touchStreak(user.id, 20);
+        await run(
           "INSERT INTO notifications(id, user_id, title, body, kind, read, created_at) VALUES(?,?,?,?,?,?,?)",
           uid("ntf"),
           user.id,
@@ -219,23 +219,24 @@ function safeArr(v: any): string[] {
   try { return JSON.parse(v); } catch { return []; }
 }
 
-function createPlan(
+async function createPlan(
   userId: string,
   opts: { examId: string; examDate: string; dailyHours: number; weak?: string[] },
 ) {
   const exam = examById(opts.examId);
-  const nodes = syllabusFor(opts.examId).map((t) => {
-    const mastery = get<{ accuracy: number }>(
+  const nodes: any[] = [];
+  for (const t of syllabusFor(opts.examId)) {
+    const mastery = await get<{ accuracy: number }>(
       "SELECT accuracy FROM topic_mastery WHERE user_id=? AND subject=? AND topic=?",
       userId,
       t.subject,
       t.topic,
     );
-    return { subject: t.subject, topic: t.topic, weight: t.weight, mastery: mastery?.accuracy ?? 0 };
-  });
+    nodes.push({ subject: t.subject, topic: t.topic, weight: t.weight, mastery: mastery?.accuracy ?? 0 });
+  }
   const weak = opts.weak?.length
     ? opts.weak
-    : all<any>("SELECT subject, topic FROM topic_mastery WHERE user_id=? AND attempts>=2 AND accuracy<55", userId).map(
+    : (await all<any>("SELECT subject, topic FROM topic_mastery WHERE user_id=? AND attempts>=2 AND accuracy<55", userId)).map(
         (r) => `${r.subject}::${r.topic}`,
       );
 
@@ -249,7 +250,7 @@ function createPlan(
   });
 
   const planId = uid("plan");
-  run(
+  await run(
     "INSERT INTO study_plans(id, user_id, exam_profile_id, start_date, exam_date, hours_per_day, version, auto_replanned, created_at) VALUES(?,?,?,?,?,?,?,?,?)",
     planId,
     userId,
@@ -262,7 +263,7 @@ function createPlan(
     now(),
   );
   for (const item of result.items.slice(0, 400)) {
-    run(
+    await run(
       `INSERT INTO plan_items(id, plan_id, user_id, date, slot, kind, title, subject, topic, minutes, status, order_idx)
        VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
       uid("pi"),

@@ -75,9 +75,9 @@ export async function GET() {
         detail: "Ships as Swift source; it cannot compile into an Android APK.",
         fallback: "Web app on iOS Safari + PWA install",
       },
-      aiProvider: getFlag("ai_provider", process.env.OPENAI_API_KEY ? "openai" : "local-engine"),
+      aiProvider: await getFlag("ai_provider", process.env.OPENAI_API_KEY ? "openai" : "local-engine"),
       verification: {
-        pyqLoaded: getFlag("pyq_import", "on") === "on",
+        pyqLoaded: await getFlag("pyq_import", "on") === "on",
         note: "Practice questions are authored and labelled. Official PYQs enter only through Admin → PYQ import with a source URL.",
       },
     };

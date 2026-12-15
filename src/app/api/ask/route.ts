@@ -21,17 +21,17 @@ export async function POST(req: Request) {
         where += " AND c.material_id=?";
         params.push(materialId);
       }
-      const chunks = all<any>(
+      const chunks = await all<any>(
         `SELECT c.id, c.idx, c.page, c.heading, c.text FROM chunks c WHERE ${where} ORDER BY c.material_id, c.idx LIMIT 400`,
         ...params,
       );
 
-      spendAi(user, 1);
+      await spendAi(user, 1);
       const result = solveDoubt(question, chunks);
-      touchStreak(user.id, 1);
+      await touchStreak(user.id, 1);
 
       const id = uid("dbt");
-      run(
+      await run(
         "INSERT INTO notifications(id, user_id, title, body, kind, read, created_at) VALUES(?,?,?,?,?,?,?)",
         uid("ntf"),
         user.id,
@@ -71,7 +71,7 @@ export async function PUT(req: Request) {
       const back = String(body.back ?? "").trim();
       if (!front || !back) throw badRequest("A card needs a question and an answer.");
       const id = uid("crd");
-      run(
+      await run(
         `INSERT INTO flashcards(id, user_id, material_id, front, back, type, tags, source_ref, due, state, created_at)
          VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
         id,
@@ -86,7 +86,7 @@ export async function PUT(req: Request) {
         "new",
         now(),
       );
-      const card = get<any>("SELECT * FROM flashcards WHERE id=?", id);
+      const card = await get<any>("SELECT * FROM flashcards WHERE id=?", id);
       return { card: { ...card, tags: safeArr(card.tags) } };
     }),
   );

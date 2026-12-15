@@ -63,15 +63,15 @@ const PLANS = [
 export async function GET() {
   return api(() =>
     withUser(async (user) => {
-      const sub = get<any>(
+      const sub = await get<any>(
         "SELECT * FROM subscriptions WHERE user_id=? ORDER BY started_at DESC LIMIT 1",
         user.id,
       );
-      const invoices = all<any>(
+      const invoices = await all<any>(
         "SELECT id, plan, status, provider, amount, started_at, expires_at FROM subscriptions WHERE user_id=? ORDER BY started_at DESC LIMIT 12",
         user.id,
       );
-      const paymentMode = get<{ value: string }>("SELECT value FROM flags WHERE key='payments'")?.value ?? "sandbox";
+      const paymentMode = (await get<{ value: string }>("SELECT value FROM flags WHERE key='payments'"))?.value ?? "sandbox";
       return {
         plans: PLANS,
         current: {
@@ -98,8 +98,8 @@ export async function POST(req: Request) {
       const action = String(body.action ?? "subscribe");
 
       if (action === "cancel") {
-        run("UPDATE subscriptions SET status='cancelled' WHERE user_id=? AND status='active'", user.id);
-        run("UPDATE users SET plan='free' WHERE id=?", user.id);
+        await run("UPDATE subscriptions SET status='cancelled' WHERE user_id=? AND status='active'", user.id);
+        await run("UPDATE users SET plan='free' WHERE id=?", user.id);
         return {
           plan: "free",
           message: "Pro is cancelled. Your free features keep working and nothing is deleted.",
@@ -107,12 +107,12 @@ export async function POST(req: Request) {
       }
 
       if (action === "restore") {
-        const paid = get<any>(
+        const paid = await get<any>(
           "SELECT * FROM subscriptions WHERE user_id=? AND status='active' AND plan LIKE 'pro%' ORDER BY started_at DESC LIMIT 1",
           user.id,
         );
         if (!paid) throw badRequest("No active Pro purchase was found on this account.");
-        run("UPDATE users SET plan='pro' WHERE id=?", user.id);
+        await run("UPDATE users SET plan='pro' WHERE id=?", user.id);
         return { plan: "pro", message: "Pro restored." };
       }
 
@@ -136,7 +136,7 @@ export async function POST(req: Request) {
 
       const days = plan.id === "pro-yearly" ? 365 : 30;
       const id = uid("sub");
-      run(
+      await run(
         "INSERT INTO subscriptions(id, user_id, plan, status, provider, amount, started_at, expires_at) VALUES(?,?,?,?,?,?,?,?)",
         id,
         user.id,
@@ -147,8 +147,8 @@ export async function POST(req: Request) {
         now(),
         `${addDaysDate(today(), days)}T23:59:59.000Z`,
       );
-      run("UPDATE users SET plan='pro' WHERE id=?", user.id);
-      setFlag("payments", get<{ value: string }>("SELECT value FROM flags WHERE key='payments'")?.value ?? "sandbox");
+      await run("UPDATE users SET plan='pro' WHERE id=?", user.id);
+      await setFlag("payments", (await get<{ value: string }>("SELECT value FROM flags WHERE key='payments'"))?.value ?? "sandbox");
 
       return {
         plan: "pro",

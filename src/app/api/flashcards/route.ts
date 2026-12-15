@@ -6,15 +6,15 @@ import { touchStreak } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-function statsFor(userId: string) {
+async function statsFor(userId: string) {
   const iso = new Date().toISOString();
   const day = iso.slice(0, 10);
-  const due = get<{ n: number }>("SELECT COUNT(*) AS n FROM flashcards WHERE user_id=? AND due <= ?", userId, iso)?.n ?? 0;
-  const total = get<{ n: number }>("SELECT COUNT(*) AS n FROM flashcards WHERE user_id=?", userId)?.n ?? 0;
-  const fresh = get<{ n: number }>("SELECT COUNT(*) AS n FROM flashcards WHERE user_id=? AND reps=0", userId)?.n ?? 0;
-  const leeches = get<{ n: number }>("SELECT COUNT(*) AS n FROM flashcards WHERE user_id=? AND leech=1", userId)?.n ?? 0;
-  const learning = get<{ n: number }>("SELECT COUNT(*) AS n FROM flashcards WHERE user_id=? AND state IN ('learning','relearning')", userId)?.n ?? 0;
-  const reviewedToday = get<{ n: number }>("SELECT COUNT(*) AS n FROM card_reviews WHERE user_id=? AND substr(reviewed_at,1,10)=?", userId, day)?.n ?? 0;
+  const due = (await get<{ n: number }>("SELECT COUNT(*) AS n FROM flashcards WHERE user_id=? AND due <= ?", userId, iso))?.n ?? 0;
+  const total = (await get<{ n: number }>("SELECT COUNT(*) AS n FROM flashcards WHERE user_id=?", userId))?.n ?? 0;
+  const fresh = (await get<{ n: number }>("SELECT COUNT(*) AS n FROM flashcards WHERE user_id=? AND reps=0", userId))?.n ?? 0;
+  const leeches = (await get<{ n: number }>("SELECT COUNT(*) AS n FROM flashcards WHERE user_id=? AND leech=1", userId))?.n ?? 0;
+  const learning = (await get<{ n: number }>("SELECT COUNT(*) AS n FROM flashcards WHERE user_id=? AND state IN ('learning','relearning')", userId))?.n ?? 0;
+  const reviewedToday = (await get<{ n: number }>("SELECT COUNT(*) AS n FROM card_reviews WHERE user_id=? AND substr(reviewed_at,1,10)=?", userId, day))?.n ?? 0;
   return { due, total, new: fresh, leeches, learning, reviewedToday };
 }
 
@@ -37,12 +37,12 @@ export async function GET(req: Request) {
       } else where += " AND due <= ?";
       if (!materialId && mode !== "all" && mode !== "leeches") params.push(new Date().toISOString());
 
-      const cards = all<any>(
+      const cards = await all<any>(
         `SELECT * FROM flashcards WHERE ${where} ORDER BY leech DESC, due ASC, created_at ASC LIMIT ?`,
         ...params,
         limit,
       );
-      const stats = statsFor(user.id);
+      const stats = await statsFor(user.id);
       return {
         cards: cards.map((c) => ({
           ...c,
@@ -81,7 +81,7 @@ export async function POST(req: Request) {
         if (front.length > 600 || back.length > 1200) throw badRequest("That card is too long. Split it into two.");
         const card = newCard();
         const id = uid("crd");
-        run(
+        await run(
           `INSERT INTO flashcards(id, user_id, material_id, front, back, type, tags, source_ref, image_url, due, state, created_at)
            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
           id,
@@ -97,14 +97,14 @@ export async function POST(req: Request) {
           "new",
           now(),
         );
-        return { card: get<any>("SELECT * FROM flashcards WHERE id=?", id) };
+        return { card: await get<any>("SELECT * FROM flashcards WHERE id=?", id) };
       }
 
       if (action === "edit") {
         const id = String(body.id ?? "");
-        const card = get<any>("SELECT * FROM flashcards WHERE id=? AND user_id=?", id, user.id);
+        const card = await get<any>("SELECT * FROM flashcards WHERE id=? AND user_id=?", id, user.id);
         if (!card) throw badRequest("Card not found.");
-        run(
+        await run(
           "UPDATE flashcards SET front=?, back=?, type=?, image_url=COALESCE(?, image_url) WHERE id=?",
           String(body.front ?? card.front).slice(0, 600),
           String(body.back ?? card.back).slice(0, 1200),
@@ -112,28 +112,28 @@ export async function POST(req: Request) {
           body.imageUrl ?? null,
           id,
         );
-        return { card: get<any>("SELECT * FROM flashcards WHERE id=?", id) };
+        return { card: await get<any>("SELECT * FROM flashcards WHERE id=?", id) };
       }
 
       if (action === "delete") {
-        run("DELETE FROM flashcards WHERE id=? AND user_id=?", String(body.id ?? ""), user.id);
+        await run("DELETE FROM flashcards WHERE id=? AND user_id=?", String(body.id ?? ""), user.id);
         return { ok: true };
       }
 
       if (action === "reset") {
         const id = String(body.id ?? "");
-        run("UPDATE flashcards SET due=?, state='new', reps=0, lapses=0, leech=0, ease=2.5, interval_days=0 WHERE id=? AND user_id=?", now(), id, user.id);
-        return { card: get<any>("SELECT * FROM flashcards WHERE id=?", id) };
+        await run("UPDATE flashcards SET due=?, state='new', reps=0, lapses=0, leech=0, ease=2.5, interval_days=0 WHERE id=? AND user_id=?", now(), id, user.id);
+        return { card: await get<any>("SELECT * FROM flashcards WHERE id=?", id) };
       }
 
       if (action === "review") {
         const id = String(body.cardId ?? "");
         const rating = Number(body.rating);
         if (![0, 1, 2, 3].includes(rating)) throw badRequest("Rating must be Again, Hard, Good or Easy.");
-        const card = get<any>("SELECT * FROM flashcards WHERE id=? AND user_id=?", id, user.id);
+        const card = await get<any>("SELECT * FROM flashcards WHERE id=? AND user_id=?", id, user.id);
         if (!card) throw badRequest("Card not found.");
         const update = reviewCard(toSrs(card), rating as 0 | 1 | 2 | 3);
-        run(
+        await run(
           `UPDATE flashcards SET ease=?, interval_days=?, reps=?, lapses=?, due=?, last_review=?, state=?, leech=? WHERE id=?`,
           update.ease,
           update.intervalDays,
@@ -145,7 +145,7 @@ export async function POST(req: Request) {
           update.leech ? 1 : 0,
           id,
         );
-        run(
+        await run(
           "INSERT INTO card_reviews(id, card_id, user_id, rating, reviewed_at, prev_interval, next_interval, elapsed_ms) VALUES(?,?,?,?,?,?,?,?)",
           uid("rev"),
           id,
@@ -156,8 +156,8 @@ export async function POST(req: Request) {
           update.intervalDays,
           Number(body.elapsedMs ?? 0),
         );
-        touchStreak(user.id, rating === 0 ? 1 : 3);
-        const stats = statsFor(user.id);
+        await touchStreak(user.id, rating === 0 ? 1 : 3);
+        const stats = await statsFor(user.id);
         return { card: { ...card, ...update, leech: update.leech ? 1 : 0 }, stats, xpGain: rating === 0 ? 1 : 3 };
       }
 

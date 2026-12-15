@@ -82,7 +82,7 @@ const PROMPTS = [
 export async function GET() {
   return api(() =>
     withUser(async (user) => {
-      const history = all<any>(
+      const history = await all<any>(
         "SELECT id, prompt, directive, limit_words, word_count, overall, created_at FROM writing_submissions WHERE user_id=? ORDER BY created_at DESC LIMIT 20",
         user.id,
       );
@@ -125,7 +125,7 @@ export async function POST(req: Request) {
       });
 
       const id = uid("aw");
-      run(
+      await run(
         `INSERT INTO writing_submissions(id, user_id, exam_id, prompt, directive, limit_words, text, word_count, overall, feedback, created_at)
          VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
         id,
@@ -140,7 +140,7 @@ export async function POST(req: Request) {
         toJson(feedback),
         now(),
       );
-      touchStreak(user.id, 6);
+      await touchStreak(user.id, 6);
 
       return {
         id,

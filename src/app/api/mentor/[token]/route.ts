@@ -12,7 +12,7 @@ type Ctx = { params: Promise<{ token: string }> };
 export async function GET(_req: Request, ctx: Ctx) {
   return api(async () => {
     const { token } = await ctx.params;
-    const user = get<any>(
+    const user = await get<any>(
       "SELECT id, name, plan, mentor_token FROM users WHERE mentor_token=?",
       token,
     );
@@ -22,21 +22,21 @@ export async function GET(_req: Request, ctx: Ctx) {
         message: "This mentor link is not valid. Ask the student to share a fresh link from Profile → Mentor access.",
       };
     }
-    const profile = get<any>(
+    const profile = await get<any>(
       "SELECT * FROM exam_profiles WHERE user_id=? ORDER BY created_at DESC LIMIT 1",
       user.id,
     );
-    const streak = get<any>("SELECT current, longest, xp FROM streaks WHERE user_id=?", user.id);
+    const streak = await get<any>("SELECT current, longest, xp FROM streaks WHERE user_id=?", user.id);
     const daysLeft = profile?.exam_date
       ? Math.max(0, Math.round((new Date(profile.exam_date + "T00:00:00Z").getTime() - new Date(today() + "T00:00:00Z").getTime()) / 86400000))
       : null;
 
-    const attempts = all<any>(
+    const attempts = await all<any>(
       `SELECT title, accuracy, score, max_score, correct, wrong, skipped, submitted_at
        FROM attempts WHERE user_id=? AND status='submitted' ORDER BY submitted_at DESC LIMIT 10`,
       user.id,
     );
-    const perQuestion = all<any>(
+    const perQuestion = await all<any>(
       `SELECT aa.correct, aa.chosen, aa.subject, aa.topic FROM attempt_answers aa
        JOIN attempts a ON a.id=aa.attempt_id WHERE a.user_id=? AND a.status='submitted'
        AND a.submitted_at >= date('now','-30 day')`,
@@ -46,21 +46,21 @@ export async function GET(_req: Request, ctx: Ctx) {
     const correct = perQuestion.filter((q) => q.correct).length;
     const accuracy = total ? Math.round((correct / total) * 1000) / 10 : 0;
 
-    const weak = all<any>(
+    const weak = await all<any>(
       "SELECT subject, topic, accuracy, attempts FROM topic_mastery WHERE user_id=? AND attempts>=2 AND accuracy<60 ORDER BY accuracy LIMIT 6",
       user.id,
     );
 
-    const week = get<any>(
+    const week = await get<any>(
       `SELECT COUNT(*) AS attempts, ROUND(AVG(accuracy),1) AS accuracy FROM attempts
        WHERE user_id=? AND status='submitted' AND submitted_at >= date('now','-7 day')`,
       user.id,
     );
-    const minutes = get<{ m: number }>(
+    const minutes = (await get<{ m: number }>(
       "SELECT COALESCE(SUM(minutes),0) AS m FROM study_sessions WHERE user_id=? AND started_at >= date('now','-7 day')",
       user.id,
-    )?.m ?? 0;
-    const planWeek = get<any>(
+    ))?.m ?? 0;
+    const planWeek = await get<any>(
       `SELECT COUNT(*) AS total, SUM(CASE WHEN status='done' THEN 1 ELSE 0 END) AS done
        FROM plan_items WHERE user_id=? AND date BETWEEN ? AND ?`,
       user.id,

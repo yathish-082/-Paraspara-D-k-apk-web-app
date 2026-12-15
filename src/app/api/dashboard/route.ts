@@ -10,35 +10,35 @@ export async function GET() {
   return api(() =>
     withUser(async (user) => {
       const todayStr = today();
-      const profile = get<any>("SELECT * FROM exam_profiles WHERE user_id=? ORDER BY created_at DESC LIMIT 1", user.id);
-      const streak = get<any>("SELECT * FROM streaks WHERE user_id=?", user.id) ?? { current: 0, longest: 0, xp: 0 };
+      const profile = await get<any>("SELECT * FROM exam_profiles WHERE user_id=? ORDER BY created_at DESC LIMIT 1", user.id);
+      const streak = await get<any>("SELECT * FROM streaks WHERE user_id=?", user.id) ?? { current: 0, longest: 0, xp: 0 };
       const exam = profile ? examById(profile.exam_id) : null;
       const daysLeft = profile?.exam_date
         ? Math.max(0, Math.round((new Date(profile.exam_date + "T00:00:00Z").getTime() - new Date(todayStr + "T00:00:00Z").getTime()) / 86400000))
         : null;
 
-      const planItems = all<any>(
+      const planItems = await all<any>(
         "SELECT * FROM plan_items WHERE user_id=? AND date=? ORDER BY order_idx",
         user.id,
         todayStr,
       );
-      const overdue = get<{ n: number }>(
+      const overdue = (await get<{ n: number }>(
         "SELECT COUNT(*) AS n FROM plan_items WHERE user_id=? AND date < ? AND status='pending'",
         user.id,
         todayStr,
-      )?.n ?? 0;
+      ))?.n ?? 0;
       const doneToday = planItems.filter((i) => i.status === "done").length;
 
-      const dueCards = get<{ n: number }>(
+      const dueCards = (await get<{ n: number }>(
         "SELECT COUNT(*) AS n FROM flashcards WHERE user_id=? AND due <= ?",
         user.id,
         new Date().toISOString(),
-      )?.n ?? 0;
-      const totalCards = get<{ n: number }>("SELECT COUNT(*) AS n FROM flashcards WHERE user_id=?", user.id)?.n ?? 0;
-      const leeches = get<{ n: number }>("SELECT COUNT(*) AS n FROM flashcards WHERE user_id=? AND leech=1", user.id)?.n ?? 0;
-      const newCards = get<{ n: number }>("SELECT COUNT(*) AS n FROM flashcards WHERE user_id=? AND reps=0", user.id)?.n ?? 0;
+      ))?.n ?? 0;
+      const totalCards = (await get<{ n: number }>("SELECT COUNT(*) AS n FROM flashcards WHERE user_id=?", user.id))?.n ?? 0;
+      const leeches = (await get<{ n: number }>("SELECT COUNT(*) AS n FROM flashcards WHERE user_id=? AND leech=1", user.id))?.n ?? 0;
+      const newCards = (await get<{ n: number }>("SELECT COUNT(*) AS n FROM flashcards WHERE user_id=? AND reps=0", user.id))?.n ?? 0;
 
-      const trendRows = all<{ d: string; acc: number; n: number; score: number }>(
+      const trendRows = await all<{ d: string; acc: number; n: number; score: number }>(
         `SELECT substr(submitted_at,1,10) AS d, ROUND(AVG(accuracy),1) AS acc, COUNT(*) AS n, ROUND(AVG(score),1) AS score
          FROM attempts WHERE user_id=? AND status='submitted' AND submitted_at >= ?
          GROUP BY d ORDER BY d`,
@@ -47,29 +47,29 @@ export async function GET() {
       );
       const trend = trendRows.map((r) => ({ date: r.d, accuracy: Number(r.acc), attempts: Number(r.n), score: Number(r.score) }));
 
-      const mastery = all<any>(
+      const mastery = await all<any>(
         "SELECT subject, topic, attempts, correct, accuracy, avg_time_ms FROM topic_mastery WHERE user_id=? ORDER BY accuracy ASC",
         user.id,
       );
       const weak = weakTopics(mastery, 4);
 
-      const week = get<any>(
+      const week = await get<any>(
         `SELECT COUNT(*) AS attempts, ROUND(AVG(accuracy),1) AS accuracy, SUM(correct) AS correct, SUM(wrong) AS wrong, SUM(skipped) AS skipped
          FROM attempts WHERE user_id=? AND status='submitted' AND submitted_at >= ?`,
         user.id,
         addDaysDate(todayStr, -7),
       );
-      const minutes = get<{ m: number }>(
+      const minutes = (await get<{ m: number }>(
         "SELECT COALESCE(SUM(minutes),0) AS m FROM study_sessions WHERE user_id=? AND started_at >= ?",
         user.id,
         addDaysDate(todayStr, -7),
-      )?.m ?? 0;
+      ))?.m ?? 0;
 
-      const lastAttempt = get<any>(
+      const lastAttempt = await get<any>(
         "SELECT * FROM attempts WHERE user_id=? AND status='submitted' ORDER BY submitted_at DESC LIMIT 1",
         user.id,
       );
-      const lastMaterial = get<any>(
+      const lastMaterial = await get<any>(
         "SELECT * FROM materials WHERE user_id=? ORDER BY created_at DESC LIMIT 1",
         user.id,
       );
@@ -101,19 +101,19 @@ export async function GET() {
         };
       }
 
-      const notifications = all<any>(
+      const notifications = await all<any>(
         "SELECT id, title, body, kind, created_at FROM notifications WHERE user_id=? AND read=0 ORDER BY created_at DESC LIMIT 3",
         user.id,
       );
 
-      const pendingRevisions = get<{ n: number }>(
+      const pendingRevisions = (await get<{ n: number }>(
         `SELECT COUNT(*) AS n FROM plan_items WHERE user_id=? AND date >= ? AND date <= ? AND kind='revision' AND status='pending'`,
         user.id,
         todayStr,
         addDaysDate(todayStr, 3),
-      )?.n ?? 0;
+      ))?.n ?? 0;
 
-      const upcomingTest = get<any>(
+      const upcomingTest = await get<any>(
         "SELECT * FROM plan_items WHERE user_id=? AND kind='test' AND date >= ? AND status='pending' ORDER BY date LIMIT 1",
         user.id,
         todayStr,

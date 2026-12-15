@@ -16,7 +16,7 @@ const REASONS = [
 export async function GET() {
   return api(() =>
     withUser(async (user) => {
-      const rows = all<any>("SELECT * FROM reports WHERE user_id=? ORDER BY created_at DESC LIMIT 50", user.id);
+      const rows = await all<any>("SELECT * FROM reports WHERE user_id=? ORDER BY created_at DESC LIMIT 50", user.id);
       return {
         reports: rows.map((r) => ({ ...r, resolved: r.status === "resolved" })),
         reasons: REASONS,
@@ -34,20 +34,20 @@ export async function POST(req: Request) {
       const materialId = body.materialId ? String(body.materialId) : null;
       if (!questionId && !materialId) throw badRequest("Nothing was selected to report.");
       if (questionId) {
-        const q = get<{ id: string }>("SELECT id FROM questions WHERE id=?", questionId);
+        const q = await get<{ id: string }>("SELECT id FROM questions WHERE id=?", questionId);
         if (!q) throw badRequest("That question no longer exists.");
       }
       const reason = String(body.reason ?? "").trim();
       if (!REASONS.includes(reason)) throw badRequest("Pick a reason for the report.");
       const detail = String(body.detail ?? "").slice(0, 800);
       const existing = questionId
-        ? get<{ id: string }>("SELECT id FROM reports WHERE user_id=? AND question_id=? AND status='open'", user.id, questionId)
+        ? await get<{ id: string }>("SELECT id FROM reports WHERE user_id=? AND question_id=? AND status='open'", user.id, questionId)
         : undefined;
       if (existing) {
         return { id: existing.id, duplicate: true, message: "You already reported this question. It is in the review queue." };
       }
       const id = uid("rep");
-      run(
+      await run(
         "INSERT INTO reports(id, user_id, question_id, material_id, reason, detail, status, created_at) VALUES(?,?,?,?,?,?,?,?)",
         id,
         user.id,

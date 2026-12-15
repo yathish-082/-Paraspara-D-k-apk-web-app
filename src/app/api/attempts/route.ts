@@ -29,7 +29,7 @@ export async function POST(req: Request) {
 
       if (!quizId && !mockTestId) throw badRequest("Nothing to submit.");
       if (user.is_guest) {
-        const used = get<{ n: number }>("SELECT COUNT(*) AS n FROM attempts WHERE user_id=? AND status='submitted'", user.id)?.n ?? 0;
+        const used = (await get<{ n: number }>("SELECT COUNT(*) AS n FROM attempts WHERE user_id=? AND status='submitted'", user.id))?.n ?? 0;
         if (used >= 1) throw badRequest("Guest mode includes one free quiz. Create an account (it takes 20 seconds) to continue.");
       }
 
@@ -43,13 +43,13 @@ export async function POST(req: Request) {
       let maxMarks: number | undefined;
 
       if (mockTestId) {
-        const mock = get<any>("SELECT * FROM mock_tests WHERE id=? AND (user_id=? OR user_id IS NULL)", mockTestId, user.id);
+        const mock = await get<any>("SELECT * FROM mock_tests WHERE id=? AND (user_id=? OR user_id IS NULL)", mockTestId, user.id);
         if (!mock) throw badRequest("That mock test was not found.");
         const ids: string[] = (() => {
           try { return JSON.parse(mock.question_ids); } catch { return []; }
         })();
         if (!ids.length) throw badRequest("This mock has no questions.");
-        rows = all<any>(`SELECT * FROM questions WHERE id IN (${ids.map(() => "?").join(",")})`, ...ids);
+        rows = await all<any>(`SELECT * FROM questions WHERE id IN (${ids.map(() => "?").join(",")})`, ...ids);
         const order = new Map(ids.map((id, i) => [id, i]));
         rows.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
         title = mock.title;
@@ -60,16 +60,16 @@ export async function POST(req: Request) {
         negative = Number(mock.negative ?? 0);
         maxMarks = Number(mock.max_marks ?? rows.length);
       } else if (quizId) {
-        const quiz = get<any>("SELECT * FROM quizzes WHERE id=? AND user_id=?", quizId, user.id);
+        const quiz = await get<any>("SELECT * FROM quizzes WHERE id=? AND user_id=?", quizId, user.id);
         if (!quiz) throw badRequest("That quiz was not found.");
-        rows = all<any>(
+        rows = await all<any>(
           `SELECT q.* FROM quiz_questions qq JOIN questions q ON q.id = qq.question_id WHERE qq.quiz_id=? ORDER BY qq.idx`,
           quizId,
         );
         title = quiz.title;
         kind = quiz.source === "retest" ? "retest" : quiz.source === "daily" ? "daily" : quiz.mode === "test" ? "quiz" : "quiz";
         if (quiz.material_id) {
-          const m = get<any>("SELECT subject FROM materials WHERE id=?", quiz.material_id);
+          const m = await get<any>("SELECT subject FROM materials WHERE id=?", quiz.material_id);
           void m;
         }
       }
@@ -89,7 +89,7 @@ export async function POST(req: Request) {
 
       const attemptId = uid("att");
       const startedAt = body.startedAt ? String(body.startedAt) : now();
-      run(
+      await run(
         `INSERT INTO attempts(id, user_id, kind, quiz_id, mock_test_id, exam_id, exam_name, paper, title, started_at, submitted_at,
           duration_sec, score, max_score, correct, wrong, skipped, negative, accuracy, status, answers, meta)
          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
@@ -118,7 +118,7 @@ export async function POST(req: Request) {
       );
 
       for (const a of result.perQuestion) {
-        run(
+        await run(
           `INSERT INTO attempt_answers(id, attempt_id, question_id, chosen, correct, time_ms, marked, topic, subject, difficulty)
            VALUES(?,?,?,?,?,?,?,?,?,?)`,
           uid("aa"),
@@ -145,7 +145,7 @@ export async function POST(req: Request) {
         grouped.set(key, g);
       }
       for (const g of grouped.values()) {
-        const prev = get<{ attempts: number; correct: number; accuracy: number; avg_time_ms: number }>(
+        const prev = await get<{ attempts: number; correct: number; accuracy: number; avg_time_ms: number }>(
           "SELECT * FROM topic_mastery WHERE user_id=? AND subject=? AND topic=?",
           user.id,
           g.subject,
@@ -153,7 +153,7 @@ export async function POST(req: Request) {
         );
         const sample = (g.correct / g.total) * 100;
         const accuracy = prev ? exponentialAccuracy(prev.accuracy, sample, 0.35) : sample;
-        run(
+        await run(
           `INSERT INTO topic_mastery(id, user_id, subject, topic, attempts, correct, accuracy, avg_time_ms, last_seen)
            VALUES(?,?,?,?,?,?,?,?,?)
            ON CONFLICT(user_id, subject, topic) DO UPDATE SET
@@ -178,7 +178,7 @@ export async function POST(req: Request) {
       for (const a of result.perQuestion) {
         if (a.status === "correct") continue;
         const reason = a.status === "skipped" ? "skipped" : a.timeMs < 18000 ? "silly" : a.timeMs > 75000 ? "time" : "concept";
-        run(
+        await run(
           "INSERT INTO mistakes(id, user_id, question_id, attempt_id, reason, resolved, created_at) VALUES(?,?,?,?,?,?,?)",
           uid("mis"),
           user.id,
@@ -191,8 +191,8 @@ export async function POST(req: Request) {
       }
 
       const xp = Math.min(60, 10 + result.correct * 2);
-      const streak = touchStreak(user.id, xp);
-      run(
+      const streak = await touchStreak(user.id, xp);
+      await run(
         "INSERT INTO notifications(id, user_id, title, body, kind, read, created_at) VALUES(?,?,?,?,?,?,?)",
         uid("ntf"),
         user.id,
@@ -204,7 +204,7 @@ export async function POST(req: Request) {
       );
 
       const weak = weakTopics(
-        all<any>("SELECT subject, topic, attempts, correct, accuracy FROM topic_mastery WHERE user_id=?", user.id),
+        await all<any>("SELECT subject, topic, attempts, correct, accuracy FROM topic_mastery WHERE user_id=?", user.id),
         4,
       );
 

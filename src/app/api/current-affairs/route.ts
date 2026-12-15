@@ -18,7 +18,7 @@ export async function GET(req: Request) {
         where += " AND category=?";
         params.push(category);
       }
-      const rows = all<any>(
+      const rows = await all<any>(
         `SELECT * FROM current_affairs WHERE ${where} ORDER BY date DESC, id LIMIT 60`,
         ...params,
       );
@@ -31,10 +31,10 @@ export async function GET(req: Request) {
         if (!item) throw badRequest("That current-affairs item is no longer available.");
         return { item };
       }
-      const categories = all<{ category: string; n: number }>(
+      const categories = await all<{ category: string; n: number }>(
         "SELECT category, COUNT(*) AS n FROM current_affairs GROUP BY category ORDER BY n DESC",
       );
-      const review = all<{ n: number }>(
+      const review = await all<{ n: number }>(
         "SELECT COUNT(*) AS n FROM quiz_questions qq JOIN quizzes q ON q.id = qq.quiz_id WHERE q.user_id=? AND q.source='daily'",
         user.id,
       );
@@ -55,14 +55,14 @@ export async function POST(req: Request) {
     withUser(async (user) => {
       const body = (await req.json()) as any;
       const itemId = String(body.itemId ?? "");
-      const item = get<any>("SELECT * FROM current_affairs WHERE id=?", itemId);
+      const item = await get<any>("SELECT * FROM current_affairs WHERE id=?", itemId);
       if (!item) throw badRequest("Pick a current-affairs item to turn into a quiz.");
       const questions = safeArr(item.questions).slice(0, 10);
       if (!questions.length) throw badRequest("This item has no quiz questions attached.");
 
       const quizId = uid("qz");
       const title = `Current affairs · ${item.category}`;
-      run(
+      await run(
         "INSERT INTO quizzes(id, user_id, title, topic, mode, difficulty, timer_min, source, created_at) VALUES(?,?,?,?,?,?,?,?,?)",
         quizId,
         user.id,
@@ -76,11 +76,11 @@ export async function POST(req: Request) {
       );
 
       const created: any[] = [];
-      questions.forEach((q: any, idx: number) => {
+      for (const [idx, q] of questions.entries()) {
         const qid = uid("caq");
         const options = (q.options ?? []).map(String);
         const answer = String(q.answer ?? 0);
-        run(
+        await run(
           `INSERT INTO questions(id, exam_id, paper, pool, qno, subject, topic, difficulty, type, stem, options, answer,
             explanation, source_url, source_ref, is_pyq, needs_review, published, tags, language, created_at)
            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
@@ -106,7 +106,7 @@ export async function POST(req: Request) {
           "en",
           now(),
         );
-        run("INSERT INTO quiz_questions(quiz_id, question_id, idx) VALUES(?,?,?)", quizId, qid, idx);
+        await run("INSERT INTO quiz_questions(quiz_id, question_id, idx) VALUES(?,?,?)", quizId, qid, idx);
         created.push({
           id: qid,
           type: "mcq",
@@ -122,7 +122,7 @@ export async function POST(req: Request) {
           exam_id: "current-affairs",
           paper: "Daily capsule",
         });
-      });
+      }
 
       return {
         quiz: { id: quizId, title, count: created.length, mode: "practice", timerMin: 3 },

@@ -59,7 +59,7 @@ export function publicUser(u: User) {
 export async function createSession(userId: string) {
   const token = crypto.randomBytes(32).toString("hex");
   const expires = new Date(Date.now() + SESSION_DAYS * 86400000).toISOString();
-  run("INSERT INTO sessions(id, user_id, created_at, expires_at) VALUES(?,?,?,?)", token, userId, now(), expires);
+  await run("INSERT INTO sessions(id, user_id, created_at, expires_at) VALUES(?,?,?,?)", token, userId, now(), expires);
   const jar = await cookies();
   jar.set(SESSION_COOKIE, token, {
     httpOnly: true,
@@ -74,7 +74,7 @@ export async function createSession(userId: string) {
 export async function destroySession() {
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
-  if (token) run("DELETE FROM sessions WHERE id=?", token);
+  if (token) await run("DELETE FROM sessions WHERE id=?", token);
   jar.delete(SESSION_COOKIE);
 }
 
@@ -86,13 +86,13 @@ export async function currentUser(): Promise<User | null> {
     return null;
   }
   if (!token) return null;
-  const row = get<User & { expires_at: string }>(
+  const row = await get<User & { expires_at: string }>(
     "SELECT u.*, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id=?",
     token,
   );
   if (!row) return null;
   if (new Date(row.expires_at).getTime() < Date.now()) {
-    run("DELETE FROM sessions WHERE id=?", token);
+    await run("DELETE FROM sessions WHERE id=?", token);
     return null;
   }
   return row as User;
@@ -111,9 +111,9 @@ export async function requireUser(): Promise<User> {
   return user;
 }
 
-export function createUser(input: Partial<User> & { name?: string }): User {
+export async function createUser(input: Partial<User> & { name?: string }): Promise<User> {
   const id = uid("usr");
-  run(
+  await run(
     `INSERT INTO users(id, name, email, phone, password_hash, role, language, plan, is_guest, onboarded, settings, mentor_token, created_at)
      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     id,
@@ -130,21 +130,21 @@ export function createUser(input: Partial<User> & { name?: string }): User {
     crypto.randomBytes(9).toString("hex"),
     now(),
   );
-  run("INSERT INTO streaks(user_id, current, longest, last_active, xp) VALUES(?,?,?,?,?)", id, 0, 0, null, 0);
-  return get<User>("SELECT * FROM users WHERE id=?", id)!;
+  await run("INSERT INTO streaks(user_id, current, longest, last_active, xp) VALUES(?,?,?,?,?)", id, 0, 0, null, 0);
+  return (await get<User>("SELECT * FROM users WHERE id=?", id))!;
 }
 
-export function findByEmail(email: string) {
-  return get<User & { password_hash: string | null }>("SELECT * FROM users WHERE lower(email)=?", email.toLowerCase());
+export async function findByEmail(email: string) {
+  return await get<User & { password_hash: string | null }>("SELECT * FROM users WHERE lower(email)=?", email.toLowerCase());
 }
-export function findByPhone(phone: string) {
-  return get<User & { password_hash: string | null }>("SELECT * FROM users WHERE phone=?", phone);
+export async function findByPhone(phone: string) {
+  return await get<User & { password_hash: string | null }>("SELECT * FROM users WHERE phone=?", phone);
 }
 
-export function issueOtp(phone: string): string {
+export async function issueOtp(phone: string): Promise<string> {
   const code = process.env.OTP_DEV_MODE === "false" ? String(crypto.randomInt(100000, 999999)) : "123456";
   const expires = new Date(Date.now() + 5 * 60000).toISOString();
-  run(
+  await run(
     "INSERT INTO otps(phone, code, expires_at, attempts) VALUES(?,?,?,0) ON CONFLICT(phone) DO UPDATE SET code=excluded.code, expires_at=excluded.expires_at, attempts=0",
     phone,
     code,
@@ -153,48 +153,48 @@ export function issueOtp(phone: string): string {
   return code;
 }
 
-export function verifyOtp(phone: string, code: string): { ok: boolean; message?: string } {
-  const row = get<{ code: string; expires_at: string; attempts: number }>("SELECT * FROM otps WHERE phone=?", phone);
+export async function verifyOtp(phone: string, code: string): Promise<{ ok: boolean; message?: string }> {
+  const row = await get<{ code: string; expires_at: string; attempts: number }>("SELECT * FROM otps WHERE phone=?", phone);
   if (!row) return { ok: false, message: "Request a new code first." };
   if (new Date(row.expires_at).getTime() < Date.now()) return { ok: false, message: "That code expired. Request a new one." };
   if (row.attempts >= 5) return { ok: false, message: "Too many tries. Request a new code." };
   if (row.code !== code.trim()) {
-    run("UPDATE otps SET attempts = attempts + 1 WHERE phone=?", phone);
+    await run("UPDATE otps SET attempts = attempts + 1 WHERE phone=?", phone);
     return { ok: false, message: "That code does not match." };
   }
-  run("DELETE FROM otps WHERE phone=?", phone);
+  await run("DELETE FROM otps WHERE phone=?", phone);
   return { ok: true };
 }
 
 /** Streak + XP. Calm by design: a missed day costs nothing but the streak count. */
-export function touchStreak(userId: string, xp = 10) {
-  const streak = get<{ current: number; longest: number; last_active: string | null; xp: number }>(
+export async function touchStreak(userId: string, xp = 10) {
+  const streak = await get<{ current: number; longest: number; last_active: string | null; xp: number }>(
     "SELECT * FROM streaks WHERE user_id=?",
     userId,
   );
   if (!streak) {
-    run("INSERT INTO streaks(user_id, current, longest, last_active, xp) VALUES(?,?,?,?,?)", userId, 1, 1, today(), xp);
+    await run("INSERT INTO streaks(user_id, current, longest, last_active, xp) VALUES(?,?,?,?,?)", userId, 1, 1, today(), xp);
     return { current: 1, longest: 1, xp };
   }
   const t = today();
   if (streak.last_active === t) {
-    run("UPDATE streaks SET xp = xp + ? WHERE user_id=?", xp, userId);
+    await run("UPDATE streaks SET xp = xp + ? WHERE user_id=?", xp, userId);
     return { current: streak.current, longest: streak.longest, xp: streak.xp + xp };
   }
   const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
   const current = streak.last_active === yesterday ? streak.current + 1 : 1;
   const longest = Math.max(streak.longest, current);
-  run("UPDATE streaks SET current=?, longest=?, last_active=?, xp = xp + ? WHERE user_id=?", current, longest, t, xp, userId);
+  await run("UPDATE streaks SET current=?, longest=?, last_active=?, xp = xp + ? WHERE user_id=?", current, longest, t, xp, userId);
   return { current, longest, xp: streak.xp + xp };
 }
 
-export function freezeDashboardStreak(userId: string) {
-  const s = get<{ current: number }>("SELECT current FROM streaks WHERE user_id=?", userId);
+export async function freezeDashboardStreak(userId: string) {
+  const s = await get<{ current: number }>("SELECT current FROM streaks WHERE user_id=?", userId);
   return s?.current ?? 0;
 }
 
-export function listSessionsForUser(userId: string) {
-  return all<{ id: string; created_at: string; expires_at: string }>(
+export async function listSessionsForUser(userId: string) {
+  return await all<{ id: string; created_at: string; expires_at: string }>(
     "SELECT id, created_at, expires_at FROM sessions WHERE user_id=? ORDER BY created_at DESC",
     userId,
   );

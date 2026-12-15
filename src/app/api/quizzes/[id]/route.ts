@@ -11,14 +11,14 @@ export async function GET(_req: Request, ctx: Ctx) {
   return api(() =>
     withUser(async (user) => {
       const { id } = await ctx.params;
-      const quiz = get<any>("SELECT * FROM quizzes WHERE id=? AND user_id=?", id, user.id);
+      const quiz = await get<any>("SELECT * FROM quizzes WHERE id=? AND user_id=?", id, user.id);
       if (!quiz) throw badRequest("That quiz was not found.");
-      const rows = all<any>(
+      const rows = await all<any>(
         `SELECT q.* FROM quiz_questions qq JOIN questions q ON q.id = qq.question_id
          WHERE qq.quiz_id=? ORDER BY qq.idx`,
         id,
       );
-      const submitted = get<any>(
+      const submitted = await get<any>(
         "SELECT * FROM attempts WHERE quiz_id=? AND user_id=? AND status='submitted' ORDER BY submitted_at DESC LIMIT 1",
         id,
         user.id,

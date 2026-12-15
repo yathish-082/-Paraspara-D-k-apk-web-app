@@ -4,6 +4,25 @@ All notable changes to the StudyAI web app and the **Paraspara Dīkṣā** APK.
 Newest first. The app version shown in `package.json` and the APK version
 (`scripts/build-apk.ps1`) are kept in step.
 
+## 1.4.0 — 2026-12-15
+
+Permanent database.
+
+**Changed**
+- `src/lib/db.ts` is now async with two drivers: local `node:sqlite` (unchanged
+  file database) and **Turso/libSQL** when `TURSO_DATABASE_URL` is set. Same SQL.
+- Every database call site (~400 across 30 files) now awaits, including seeding,
+  auth, planning, attempts and admin actions.
+- Vercel uses Turso through the Marketplace, so sessions, accounts and study data
+  survive instance restarts and redeploys. The "Please sign in to continue" popup
+  caused by the old ephemeral `/tmp` database is gone.
+- `scripts/migrate-to-turso.mjs` (`npm run db:push`) mirrors the local SQLite data
+  into Turso; 1,787 rows across 32 tables were copied and verified.
+
+**Verified**
+- typecheck clean · 22/22 engine tests · 55/55 smoke checks against the live
+  deployment · a session cookie still authenticates after a full server restart.
+
 ## 1.3.1 — 2026-12-15
 
 **Fixed**

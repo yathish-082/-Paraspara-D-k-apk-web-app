@@ -12,11 +12,11 @@ export async function GET(_req: Request, ctx: Ctx) {
   return api(() =>
     withUser(async (user) => {
       const { id } = await ctx.params;
-      const attempt = get<any>("SELECT * FROM attempts WHERE id=? AND user_id=?", id, user.id);
+      const attempt = await get<any>("SELECT * FROM attempts WHERE id=? AND user_id=?", id, user.id);
       if (!attempt) throw badRequest("That attempt was not found.");
       if (attempt.status !== "submitted") throw badRequest("This attempt has not been submitted yet.");
 
-      const rows = all<any>(
+      const rows = await all<any>(
         `SELECT aa.*, q.stem, q.options, q.answer, q.explanation, q.source_ref, q.source_url, q.is_pyq, q.needs_review, q.type,
                 q.subject AS q_subject, q.topic AS q_topic, q.difficulty AS q_difficulty, q.exam_id, q.paper, q.year, q.shift
          FROM attempt_answers aa JOIN questions q ON q.id = aa.question_id
@@ -52,10 +52,10 @@ export async function GET(_req: Request, ctx: Ctx) {
       }));
       void markable;
 
-      const scores = all<{ score: number; max_score: number }>(
+      const scores = (await all<{ score: number; max_score: number }>(
         "SELECT score, max_score FROM attempts WHERE status='submitted' AND kind='mock' AND exam_id=?",
         attempt.exam_id,
-      ).map((r) => (r.max_score ? (r.score / r.max_score) * 100 : 0));
+      )).map((r) => (r.max_score ? (r.score / r.max_score) * 100 : 0));
       const mine = attempt.max_score ? (attempt.score / attempt.max_score) * 100 : 0;
       const rank = attempt.kind === "mock" ? rankAndPercentile(scores, mine) : null;
 
@@ -63,7 +63,7 @@ export async function GET(_req: Request, ctx: Ctx) {
       const general = cuts.find((c) => c.category === "General") ?? cuts[0] ?? null;
 
       const answersMap = parseJson<Record<string, any>>(attempt.answers, {});
-      const mistakes = all<any>("SELECT * FROM mistakes WHERE attempt_id=?", id);
+      const mistakes = await all<any>("SELECT * FROM mistakes WHERE attempt_id=?", id);
 
       return {
         attempt: {

@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   return api(() =>
     withUser(async (user) => {
-      const rows = all<any>(
+      const rows = await all<any>(
         "SELECT id, title, body, kind, read, created_at FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 40",
         user.id,
       );
@@ -24,11 +24,11 @@ export async function PATCH(req: Request) {
     withUser(async (user) => {
       const body = (await req.json()) as any;
       if (body.all) {
-        run("UPDATE notifications SET read=1 WHERE user_id=?", user.id);
+        await run("UPDATE notifications SET read=1 WHERE user_id=?", user.id);
         return { ok: true, unread: 0 };
       }
-      if (body.id) run("UPDATE notifications SET read=1 WHERE id=? AND user_id=?", String(body.id), user.id);
-      const unread = get<{ n: number }>("SELECT COUNT(*) AS n FROM notifications WHERE user_id=? AND read=0", user.id)?.n ?? 0;
+      if (body.id) await run("UPDATE notifications SET read=1 WHERE id=? AND user_id=?", String(body.id), user.id);
+      const unread = (await get<{ n: number }>("SELECT COUNT(*) AS n FROM notifications WHERE user_id=? AND read=0", user.id))?.n ?? 0;
       return { ok: true, unread };
     }),
   );
@@ -37,7 +37,7 @@ export async function PATCH(req: Request) {
 export async function DELETE() {
   return api(() =>
     withUser(async (user) => {
-      run("DELETE FROM notifications WHERE user_id=? AND read=1", user.id);
+      await run("DELETE FROM notifications WHERE user_id=? AND read=1", user.id);
       return { ok: true };
     }),
   );

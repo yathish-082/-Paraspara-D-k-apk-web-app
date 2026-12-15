@@ -9,12 +9,12 @@ export async function GET(req: Request) {
   return api(() =>
     withUser(async (user) => {
       const url = new URL(req.url);
-      const profile = get<any>("SELECT * FROM exam_profiles WHERE user_id=? ORDER BY created_at DESC LIMIT 1", user.id);
+      const profile = await get<any>("SELECT * FROM exam_profiles WHERE user_id=? ORDER BY created_at DESC LIMIT 1", user.id);
       const examId = url.searchParams.get("examId") ?? profile?.exam_id;
       if (!examId) return { needsExam: true, subjects: [], coverage: 0 };
       const exam = examById(examId);
 
-      const rows = all<any>(
+      const rows = await all<any>(
         `SELECT st.id, st.subject, st.topic, st.weight, st.order_idx,
                 COALESCE(us.status, 'not_started') AS status,
                 (SELECT COUNT(*) FROM questions q WHERE q.is_pyq=1 AND q.topic=st.topic AND q.published=1) AS pyq_count
@@ -26,7 +26,7 @@ export async function GET(req: Request) {
         examId,
       );
 
-      const mastery = all<{ topic: string; accuracy: number; attempts: number }>(
+      const mastery = await all<{ topic: string; accuracy: number; attempts: number }>(
         "SELECT topic, accuracy, attempts FROM topic_mastery WHERE user_id=?",
         user.id,
       );
@@ -80,9 +80,9 @@ export async function PATCH(req: Request) {
       const body = (await req.json()) as any;
       const topicId = String(body.topicId ?? "");
       const status = ["not_started", "learning", "revised", "mastered"].includes(body.status) ? body.status : "learning";
-      const exists = get<{ id: string }>("SELECT id FROM syllabus_topics WHERE id=?", topicId);
+      const exists = await get<{ id: string }>("SELECT id FROM syllabus_topics WHERE id=?", topicId);
       if (!exists) return { error: "Topic not found." };
-      run(
+      await run(
         `INSERT INTO user_syllabus(user_id, syllabus_topic_id, status, updated_at) VALUES(?,?,?,?)
          ON CONFLICT(user_id, syllabus_topic_id) DO UPDATE SET status=excluded.status, updated_at=excluded.updated_at`,
         user.id,

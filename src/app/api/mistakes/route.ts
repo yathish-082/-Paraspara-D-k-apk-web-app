@@ -19,7 +19,7 @@ export async function GET(req: Request) {
         where += " AND m.reason=?";
         params.push(filter);
       }
-      const rows = all<any>(
+      const rows = await all<any>(
         `SELECT m.id, m.question_id, m.attempt_id, m.reason, m.note, m.resolved, m.created_at,
                 q.stem, q.options, q.answer, q.explanation, q.subject, q.topic, q.difficulty, q.type,
                 q.is_pyq, q.needs_review, q.source_ref, q.source_url, q.exam_id, q.paper, q.year, q.shift
@@ -27,7 +27,7 @@ export async function GET(req: Request) {
          WHERE ${where} ORDER BY m.created_at DESC LIMIT 200`,
         ...params,
       );
-      const counts = all<{ reason: string; n: number }>(
+      const counts = await all<{ reason: string; n: number }>(
         "SELECT reason, COUNT(*) AS n FROM mistakes WHERE user_id=? AND resolved=0 GROUP BY reason",
         user.id,
       );
@@ -75,14 +75,14 @@ export async function PATCH(req: Request) {
       if (!ids.length) throw badRequest("Pick at least one mistake.");
       const placeholders = ids.map(() => "?").join(",");
       if (typeof body.note === "string" && ids.length === 1) {
-        run("UPDATE mistakes SET note=? WHERE id=? AND user_id=?", body.note.slice(0, 500), ids[0], user.id);
+        await run("UPDATE mistakes SET note=? WHERE id=? AND user_id=?", body.note.slice(0, 500), ids[0], user.id);
       }
       if (typeof body.reason === "string" && ["concept", "silly", "time", "skipped"].includes(body.reason)) {
-        run(`UPDATE mistakes SET reason=? WHERE id IN (${placeholders}) AND user_id=?`, body.reason, ...ids, user.id);
+        await run(`UPDATE mistakes SET reason=? WHERE id IN (${placeholders}) AND user_id=?`, body.reason, ...ids, user.id);
       }
       if (typeof body.resolved === "boolean") {
-        run(`UPDATE mistakes SET resolved=? WHERE id IN (${placeholders}) AND user_id=?`, body.resolved ? 1 : 0, ...ids, user.id);
-        if (body.resolved) touchStreak(user.id, 2);
+        await run(`UPDATE mistakes SET resolved=? WHERE id IN (${placeholders}) AND user_id=?`, body.resolved ? 1 : 0, ...ids, user.id);
+        if (body.resolved) await touchStreak(user.id, 2);
       }
       return { updated: ids.length };
     }),
@@ -97,20 +97,20 @@ export async function POST(req: Request) {
       const requested: string[] = Array.isArray(body.questionIds) ? body.questionIds.map(String) : [];
       let ids = requested;
       if (!ids.length) {
-        ids = all<{ question_id: string }>(
+        ids = (await all<{ question_id: string }>(
           "SELECT DISTINCT question_id FROM mistakes WHERE user_id=? AND resolved=0 LIMIT 20",
           user.id,
-        ).map((r) => r.question_id);
+        )).map((r) => r.question_id);
       }
       if (!ids.length) throw badRequest("No unresolved mistakes yet. Take a quiz and get a few wrong first — that is how the notebook fills up.");
-      const rows = all<any>(
+      const rows = await all<any>(
         `SELECT * FROM questions WHERE id IN (${ids.map(() => "?").join(",")})`,
         ...ids,
       );
       if (!rows.length) throw badRequest("Those questions are no longer available.");
 
       const quizId = uid("qz");
-      run(
+      await run(
         "INSERT INTO quizzes(id, user_id, title, topic, mode, difficulty, timer_min, source, created_at) VALUES(?,?,?,?,?,?,?,?,?)",
         quizId,
         user.id,
@@ -122,9 +122,9 @@ export async function POST(req: Request) {
         "retest",
         now(),
       );
-      rows.forEach((q, idx) =>
-        run("INSERT INTO quiz_questions(quiz_id, question_id, idx) VALUES(?,?,?)", quizId, q.id, idx),
-      );
+      for (const [idx, q] of rows.entries()) {
+        await run("INSERT INTO quiz_questions(quiz_id, question_id, idx) VALUES(?,?,?)", quizId, q.id, idx);
+      }
       return {
         quiz: { id: quizId, title: "Retest · Mistake notebook", count: rows.length, mode: "practice" },
         questions: rows.map((q) => publicQuestion(q, false)),

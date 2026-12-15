@@ -24,8 +24,8 @@ export async function POST(req: Request, ctx: Params) {
       const password = String(body.password ?? "");
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw badRequest("Enter a valid email address.");
       if (password.length < 8) throw badRequest("Use at least 8 characters for your password.");
-      if (findByEmail(email)) throw badRequest("An account with this email already exists. Sign in instead.");
-      const user = createUser({ name, email, password_hash: hashPassword(password) } as any);
+      if (await findByEmail(email)) throw badRequest("An account with this email already exists. Sign in instead.");
+      const user = await createUser({ name, email, password_hash: hashPassword(password) } as any);
       await createSession(user.id);
       return { user: publicUser(user) };
     }
@@ -33,7 +33,7 @@ export async function POST(req: Request, ctx: Params) {
     if (action === "login") {
       const email = String(body.email ?? "").trim().toLowerCase();
       const password = String(body.password ?? "");
-      const row = findByEmail(email);
+      const row = await findByEmail(email);
       if (!row || !verifyPassword(password, (row as any).password_hash)) {
         throw badRequest("Email or password is incorrect.");
       }
@@ -44,7 +44,7 @@ export async function POST(req: Request, ctx: Params) {
     if (action === "otp-request") {
       const phone = String(body.phone ?? "").replace(/\D/g, "").slice(-10);
       if (phone.length !== 10) throw badRequest("Enter a 10-digit mobile number.");
-      const code = issueOtp(phone);
+      const code = await issueOtp(phone);
       const devMode = process.env.OTP_DEV_MODE !== "false";
       return {
         sent: true,
@@ -58,10 +58,10 @@ export async function POST(req: Request, ctx: Params) {
     if (action === "otp-verify") {
       const phone = String(body.phone ?? "").replace(/\D/g, "").slice(-10);
       const code = String(body.code ?? "");
-      const check = verifyOtp(phone, code);
+      const check = await verifyOtp(phone, code);
       if (!check.ok) throw badRequest(check.message ?? "That code is not valid.");
-      let user = findByPhone(phone) as ReturnType<typeof createUser> | undefined;
-      if (!user) user = createUser({ name: body.name ? String(body.name) : `Student ${phone.slice(-4)}`, phone });
+      let user: Awaited<ReturnType<typeof createUser>> | undefined = await findByPhone(phone);
+      if (!user) user = await createUser({ name: body.name ? String(body.name) : `Student ${phone.slice(-4)}`, phone });
       await createSession(user.id);
       return { user: publicUser(user) };
     }
@@ -69,22 +69,22 @@ export async function POST(req: Request, ctx: Params) {
     if (action === "google") {
       // Demo SSO: a real deployment swaps this for Google OAuth + ID-token verification.
       const email = String(body.email ?? "demo.google@studyai.app").toLowerCase();
-      let user = findByEmail(email) as ReturnType<typeof createUser> | undefined;
+      let user: Awaited<ReturnType<typeof createUser>> | undefined = await findByEmail(email);
       if (!user) {
-        user = createUser({ name: String(body.name ?? "Google Student"), email });
+        user = await createUser({ name: String(body.name ?? "Google Student"), email });
       }
       await createSession(user.id);
       return { user: publicUser(user), note: "Demo Google sign-in. Add GOOGLE_CLIENT_ID to enable real OAuth." };
     }
 
     if (action === "guest") {
-      const user = createUser({ name: "Guest", is_guest: 1 });
+      const user = await createUser({ name: "Guest", is_guest: 1 });
       await createSession(user.id);
       return { user: publicUser(user), note: "Guest mode includes one full quiz. Nothing is saved after you leave." };
     }
 
     if (action === "admin-demo") {
-      const admin = findByEmail("admin@studyai.app");
+      const admin = await findByEmail("admin@studyai.app");
       if (!admin) throw badRequest("The demo admin account is not seeded.");
       await createSession(admin.id);
       return { user: publicUser(admin) };
@@ -105,18 +105,18 @@ export async function GET(_req: Request, ctx: Params) {
     if (action !== "me") throw badRequest("Unknown action.");
     const user = await currentUser();
     if (!user) return json({ user: null }, 200);
-    const profile = get<any>(
+    const profile = await get<any>(
       "SELECT * FROM exam_profiles WHERE user_id=? ORDER BY created_at DESC LIMIT 1",
       user.id,
     );
-    const streak = get<any>("SELECT * FROM streaks WHERE user_id=?", user.id) ?? { current: 0, longest: 0, xp: 0, weekly_goal: 5 };
-    const dueCards = get<{ n: number }>(
+    const streak = await get<any>("SELECT * FROM streaks WHERE user_id=?", user.id) ?? { current: 0, longest: 0, xp: 0, weekly_goal: 5 };
+    const dueCards = (await get<{ n: number }>(
       "SELECT COUNT(*) AS n FROM flashcards WHERE user_id=? AND due <= ?",
       user.id,
       new Date().toISOString(),
-    )?.n ?? 0;
-    const unread = get<{ n: number }>("SELECT COUNT(*) AS n FROM notifications WHERE user_id=? AND read=0", user.id)?.n ?? 0;
-    const attempts = get<{ n: number; last: string | null }>(
+    ))?.n ?? 0;
+    const unread = (await get<{ n: number }>("SELECT COUNT(*) AS n FROM notifications WHERE user_id=? AND read=0", user.id))?.n ?? 0;
+    const attempts = await get<{ n: number; last: string | null }>(
       "SELECT COUNT(*) AS n, MAX(submitted_at) AS last FROM attempts WHERE user_id=? AND status='submitted'",
       user.id,
     );

@@ -10,16 +10,16 @@ export async function GET(_req: Request, ctx: Ctx) {
   return api(() =>
     withUser(async (user) => {
       const { id } = await ctx.params;
-      const mock = get<any>("SELECT * FROM mock_tests WHERE id=? AND (user_id=? OR user_id IS NULL)", id, user.id);
+      const mock = await get<any>("SELECT * FROM mock_tests WHERE id=? AND (user_id=? OR user_id IS NULL)", id, user.id);
       if (!mock) throw badRequest("That mock test was not found.");
       const ids: string[] = (() => {
         try { return JSON.parse(mock.question_ids); } catch { return []; }
       })();
       if (!ids.length) throw badRequest("This mock has no questions.");
-      const rows = all<any>(`SELECT * FROM questions WHERE id IN (${ids.map(() => "?").join(",")})`, ...ids);
+      const rows = await all<any>(`SELECT * FROM questions WHERE id IN (${ids.map(() => "?").join(",")})`, ...ids);
       const order = new Map(ids.map((qid, i) => [qid, i]));
       rows.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
-      const submitted = get<any>(
+      const submitted = await get<any>(
         "SELECT id FROM attempts WHERE mock_test_id=? AND user_id=? AND status='submitted' ORDER BY submitted_at DESC LIMIT 1",
         id,
         user.id,

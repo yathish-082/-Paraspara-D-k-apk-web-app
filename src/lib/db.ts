@@ -1,18 +1,26 @@
 /**
  * Paraspara Dīkṣā data layer.
  *
- * Uses Node's built-in `node:sqlite` (Node >= 22.13 / 24) so the app ships with a
- * real SQL database and zero native build steps. Swapping this single file for
- * Postgres later only requires re-implementing all/get/run/tx.
+ * One async SQL interface with two drivers:
+ *  - local development: Node's built-in `node:sqlite` on `.data/studyai.db`
+ *  - production: libSQL / Turso when TURSO_DATABASE_URL is set
+ *
+ * Every call site awaits all/get/run/tx, so moving the database off the
+ * serverless disk needed no SQL changes.
  */
 import { DatabaseSync } from "node:sqlite";
+import { createClient, type Client, type Transaction } from "@libsql/client";
+import { AsyncLocalStorage } from "node:async_hooks";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 
+const REMOTE_URL = process.env.TURSO_DATABASE_URL || "";
+const REMOTE_TOKEN = process.env.TURSO_AUTH_TOKEN || undefined;
+
 // Vercel's filesystem is read-only except /tmp, so a Vercel deploy defaults to
-// /tmp (ephemeral). For persistent data set STUDYAI_DB_PATH/STUDYAI_DATA_DIR to
-// a writable location, or deploy somewhere with a disk - see docs/DEPLOY.md.
+// /tmp (ephemeral) for uploads. The database itself lives in Turso when
+// TURSO_DATABASE_URL is set - see docs/DEPLOY.md.
 export const DATA_DIR = path.resolve(process.cwd(), process.env.STUDYAI_DATA_DIR || (process.env.VERCEL ? "/tmp/studyai" : ".data"));
 export const DB_PATH = path.resolve(
   process.cwd(),
@@ -20,7 +28,14 @@ export const DB_PATH = path.resolve(
 );
 export const UPLOAD_DIR = path.join(DATA_DIR, "uploads");
 
-function openDatabase(): DatabaseSync {
+const globalRef = globalThis as unknown as {
+  __studyaiLocal?: DatabaseSync;
+  __studyaiRemote?: Client;
+  __studyaiSchema?: Promise<void>;
+};
+
+function localDb(): DatabaseSync {
+  if (globalRef.__studyaiLocal) return globalRef.__studyaiLocal;
   fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });
   const database = new DatabaseSync(DB_PATH);
@@ -28,7 +43,26 @@ function openDatabase(): DatabaseSync {
   database.exec("PRAGMA foreign_keys = ON;");
   database.exec("PRAGMA busy_timeout = 5000;");
   database.exec(SCHEMA);
+  globalRef.__studyaiLocal = database;
   return database;
+}
+
+function remoteDb(): Client {
+  if (globalRef.__studyaiRemote) return globalRef.__studyaiRemote;
+  globalRef.__studyaiRemote = createClient({ url: REMOTE_URL, authToken: REMOTE_TOKEN });
+  return globalRef.__studyaiRemote;
+}
+
+/** Creates the tables once per process. The local file does it when opened. */
+export function ready(): Promise<void> {
+  if (!REMOTE_URL) {
+    localDb();
+    return Promise.resolve();
+  }
+  if (!globalRef.__studyaiSchema) {
+    globalRef.__studyaiSchema = remoteDb().executeMultiple(SCHEMA).then(() => undefined);
+  }
+  return globalRef.__studyaiSchema;
 }
 
 export const SCHEMA = `
@@ -406,9 +440,30 @@ CREATE INDEX IF NOT EXISTS idx_plan_user ON plan_items(user_id, date);
 CREATE INDEX IF NOT EXISTS idx_cards_due ON flashcards(user_id, due);
 `;
 
-const globalRef = globalThis as unknown as { __studyaiDb?: DatabaseSync };
-/** Opened lazily after SCHEMA is initialised, so module evaluation order is safe. */
-export const db: DatabaseSync = globalRef.__studyaiDb ?? (globalRef.__studyaiDb = openDatabase());
+/* ------------------------------ execution ------------------------------ */
+
+type Executor = { kind: "local"; db: DatabaseSync } | { kind: "remote"; tx: Transaction };
+const txStore = new AsyncLocalStorage<Executor>();
+
+async function exec(
+  sql: string,
+  args: any[],
+): Promise<{ rows: any[]; changes: number; lastInsertRowid: number | bigint }> {
+  const scoped = txStore.getStore();
+  if (REMOTE_URL) {
+    await ready();
+    const target = scoped?.kind === "remote" ? scoped.tx : remoteDb();
+    const rs = await target.execute({ sql, args });
+    return { rows: rs.rows as any[], changes: rs.rowsAffected, lastInsertRowid: rs.lastInsertRowid ?? 0 };
+  }
+  const database = scoped?.kind === "local" ? scoped.db : localDb();
+  const stmt = database.prepare(sql);
+  if (/^\s*(select|with|pragma|explain|values)\b/i.test(sql)) {
+    return { rows: stmt.all(...args) as any[], changes: 0, lastInsertRowid: 0 };
+  }
+  const info = stmt.run(...args);
+  return { rows: [], changes: Number(info.changes), lastInsertRowid: info.lastInsertRowid };
+}
 
 /* ------------------------------ helpers ------------------------------ */
 
@@ -440,24 +495,45 @@ function norm(params: unknown[]): any[] {
   });
 }
 
-export function all<T = Row>(sql: string, ...params: unknown[]): T[] {
-  return db.prepare(sql).all(...norm(params)) as T[];
+export async function all<T = Row>(sql: string, ...params: unknown[]): Promise<T[]> {
+  return (await exec(sql, norm(params))).rows as T[];
 }
-export function get<T = Row>(sql: string, ...params: unknown[]): T | undefined {
-  return db.prepare(sql).get(...norm(params)) as T | undefined;
+export async function get<T = Row>(sql: string, ...params: unknown[]): Promise<T | undefined> {
+  return (await all<T>(sql, ...params))[0];
 }
-export function run(sql: string, ...params: unknown[]) {
-  return db.prepare(sql).run(...norm(params));
+export async function run(sql: string, ...params: unknown[]) {
+  return exec(sql, norm(params));
 }
-export function tx<T>(fn: () => T): T {
-  db.exec("BEGIN");
+
+export async function tx<T>(fn: () => T | Promise<T>): Promise<T> {
+  await ready();
+  if (REMOTE_URL) {
+    const t = await remoteDb().transaction("write");
+    return txStore.run({ kind: "remote", tx: t }, async () => {
+      try {
+        const out = await fn();
+        await t.commit();
+        return out;
+      } catch (err) {
+        try { await t.rollback(); } catch {}
+        throw err;
+      }
+    });
+  }
+  // A dedicated connection keeps this transaction isolated from other requests.
+  const conn = new DatabaseSync(DB_PATH);
+  conn.exec("PRAGMA foreign_keys = ON;");
+  conn.exec("PRAGMA busy_timeout = 5000;");
+  conn.exec("BEGIN");
   try {
-    const out = fn();
-    db.exec("COMMIT");
+    const out = await txStore.run({ kind: "local", db: conn }, fn);
+    conn.exec("COMMIT");
     return out;
   } catch (err) {
-    try { db.exec("ROLLBACK"); } catch {}
+    try { conn.exec("ROLLBACK"); } catch {}
     throw err;
+  } finally {
+    conn.close();
   }
 }
 
@@ -467,9 +543,9 @@ export function parseJson<T>(value: unknown, fallback: T): T {
 }
 export const toJson = (v: unknown) => JSON.stringify(v ?? null);
 
-export function setFlag(key: string, value: string) {
-  run("INSERT INTO flags(key, value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", key, value);
+export async function setFlag(key: string, value: string) {
+  await run("INSERT INTO flags(key, value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", key, value);
 }
-export function getFlag(key: string, fallback = ""): string {
-  return get<{ value: string }>("SELECT value FROM flags WHERE key=?", key)?.value ?? fallback;
+export async function getFlag(key: string, fallback = ""): Promise<string> {
+  return (await get<{ value: string }>("SELECT value FROM flags WHERE key=?", key))?.value ?? fallback;
 }

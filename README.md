@@ -5,7 +5,7 @@ exams: upload your material, get summaries/flashcards/quizzes, follow an
 adaptive plan, sit exam-accurate mock tests, and see exactly what to fix next.
 
 - **Web app**: Next.js 15 (App Router) + React 19 + TypeScript + Tailwind
-- **Database**: SQLite via Node's built-in `node:sqlite` — no external service
+- **Database**: SQLite via Node's built-in `node:sqlite` locally; **Turso** (serverless SQLite) in production, same SQL through one async data layer
 - **Study engines**: built-in local engine (TF-IDF/BM25 summaries, cloze cards,
   six question types, rubric answer feedback). Optional hosted LLM via
   `OPENAI_API_KEY`
