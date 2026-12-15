@@ -568,7 +568,9 @@ public class MainActivity extends Activity {
     /* --------------------------- biometric app lock --------------------------- */
 
     private boolean lockEnabled() {
-        return getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_LOCK, true);
+        // Off by default. It is opt-in from Profile -> Android app, and any prompt
+        // failure turns it back off so the app can never lock itself out.
+        return getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_LOCK, false);
     }
 
     private boolean canLock() {
@@ -585,30 +587,37 @@ public class MainActivity extends Activity {
 
     private void promptUnlock() {
         if (authCancel != null) return;
-        BiometricPrompt.Builder builder = new BiometricPrompt.Builder(this)
-                .setTitle("Unlock Paraspara Dīkṣā")
-                .setSubtitle("Use your fingerprint, face or phone PIN");
-        if (Build.VERSION.SDK_INT >= 30) {
-            builder.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK
-                    | BiometricManager.Authenticators.DEVICE_CREDENTIAL);
-        } else {
-            builder.setDeviceCredentialAllowed(true);
-        }
-        authCancel = new CancellationSignal();
-        builder.build().authenticate(authCancel, getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
-            @Override
-            public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
-                authCancel = null;
-                needsUnlock = false;
+        try {
+            BiometricPrompt.Builder builder = new BiometricPrompt.Builder(this)
+                    .setTitle("Unlock Paraspara Dīkṣā")
+                    .setSubtitle("Use your fingerprint, face or phone PIN");
+            if (Build.VERSION.SDK_INT >= 30) {
+                builder.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK
+                        | BiometricManager.Authenticators.DEVICE_CREDENTIAL);
+            } else {
+                builder.setDeviceCredentialAllowed(true);
             }
+            authCancel = new CancellationSignal();
+            builder.build().authenticate(authCancel, getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
+                @Override
+                public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                    authCancel = null;
+                    needsUnlock = false;
+                }
 
-            @Override
-            public void onAuthenticationError(int code, CharSequence message) {
-                authCancel = null;
-                // Cancelling means leaving the app rather than exposing the page behind the prompt.
-                moveTaskToBack(true);
-            }
-        });
+                @Override
+                public void onAuthenticationError(int code, CharSequence message) {
+                    authCancel = null;
+                    // Never close the app because a prompt failed or was cancelled.
+                    needsUnlock = false;
+                }
+            });
+        } catch (Exception e) {
+            // Some phones report a lock screen but refuse the prompt. Fail open.
+            authCancel = null;
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_LOCK, false).apply();
+            Toast.makeText(this, "App lock is not supported on this phone, so it was turned off.", Toast.LENGTH_LONG).show();
+        }
     }
 
     @Override

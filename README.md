@@ -133,7 +133,7 @@ reduced motion, low-data mode), icons/charts hand-built in SVG.
 
 **Install on a phone:** open `/download` in the running web app (or the deployed
 URL) and tap Download APK. Mirrors:
-- Gofile: `https://gofile.io/d/ox1aDqEH`
+- Gofile: `https://gofile.io/d/DMJwOMMI`
 - GitHub: `https://raw.githubusercontent.com/yathish-082/-Paraspara-D-k-apk-web-app/main/Paraspara-Diksha-debug.apk`
 
 Allow installs from the browser, install, then the app opens the deployed web

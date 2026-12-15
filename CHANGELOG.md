@@ -4,6 +4,15 @@ All notable changes to the StudyAI web app and the **Paraspara Dīkṣā** APK.
 Newest first. The app version shown in `package.json` and the APK version
 (`scripts/build-apk.ps1`) are kept in step.
 
+## 1.3.1 — 2026-12-15
+
+**Fixed**
+- The app could open and immediately close: when the biometric prompt failed
+  or was cancelled, the lock sent the app to the background. App lock is now
+  **off by default**, opt-in from Profile → Android app, and every prompt error
+  fails open with a message instead of closing the app.
+- Refreshed APK mirror: `https://gofile.io/d/DMJwOMMI`.
+
 ## 1.3.0 — 2026-12-15
 
 Native app features in the APK shell (v1.3.0, version code 6).

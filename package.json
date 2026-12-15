@@ -1,6 +1,6 @@
 {
   "name": "studyai",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "private": true,
   "description": "StudyAI - AI-powered study companion and mock-test platform",
   "scripts": {
